@@ -12,9 +12,10 @@ import {
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { Plus, Search, Trash2 } from 'lucide-react-native';
 import { useAppData } from '../context/AppDataContext';
+import { useTheme } from '../context/ThemeContext';
 import { supabase } from '../lib/supabase';
 import { formatRupiah } from '../lib/formatters';
-import { neoColors, neoBoxStyle } from '../theme/neo';
+import { appFonts, radius } from '../theme/glass';
 import { NeoBadge, NeoButton, NeoCard } from '../components/ui/NeoUI';
 
 interface MasterItem {
@@ -30,6 +31,9 @@ interface MasterItem {
 export const MasterItemsScreen: React.FC = () => {
   const navigation = useNavigation<any>();
   const { session, isBalanceHidden } = useAppData();
+  const { theme } = useTheme();
+  const { colors } = theme;
+
   const [items, setItems] = useState<MasterItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
@@ -93,20 +97,26 @@ export const MasterItemsScreen: React.FC = () => {
   }
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: colors.bg }]}>
       <ScrollView
-        contentContainerStyle={{ padding: 14, paddingBottom: 28, gap: 12 }}
-        refreshControl={<RefreshControl refreshing={loading} onRefresh={fetchItems} />}
+        contentContainerStyle={{ padding: 16, paddingBottom: 32, gap: 12 }}
+        refreshControl={
+          <RefreshControl refreshing={loading} onRefresh={fetchItems} tintColor={colors.primary} />
+        }
       >
         {/* Summary Row */}
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <NeoCard style={{ flex: 1 }}>
-            <Text style={styles.kicker}>TOTAL KATALOG</Text>
-            <Text style={styles.bigVal}>{items.length} Barang</Text>
+            <Text style={[styles.kicker, { color: colors.textMuted }]}>TOTAL KATALOG</Text>
+            <Text style={[styles.bigVal, { color: colors.text }]}>{items.length} Barang</Text>
           </NeoCard>
-          <NeoCard bg={neoColors.yellowSoft} style={{ flex: 1.3 }}>
-            <Text style={styles.kicker}>ESTIMASI ANGGARAN</Text>
-            <Text style={[styles.bigVal, { color: neoColors.indigo }]} numberOfLines={1} adjustsFontSizeToFit>
+          <NeoCard style={{ flex: 1.3 }}>
+            <Text style={[styles.kicker, { color: colors.textMuted }]}>ESTIMASI ANGGARAN</Text>
+            <Text
+              style={[styles.bigVal, { color: colors.primary }]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+            >
               {formatRupiah(totalCost, isBalanceHidden)}
             </Text>
           </NeoCard>
@@ -115,20 +125,28 @@ export const MasterItemsScreen: React.FC = () => {
         <NeoButton
           title="Tambah Barang Rencana"
           variant="primary"
-          icon={<Plus size={15} color="#FFF" strokeWidth={3} />}
+          icon={<Plus size={15} color="#FFF" strokeWidth={2.6} />}
           onPress={() => navigation.navigate('ModuleForm', { mode: 'masterItem' })}
         />
 
         {/* Search & Category Filter */}
         <NeoCard style={{ padding: 12 }}>
-          <View style={styles.searchWrap}>
-            <Search size={15} color={neoColors.black} strokeWidth={2.5} />
+          <View
+            style={[
+              styles.searchWrap,
+              {
+                backgroundColor: colors.surfaceSubtle,
+                borderColor: colors.border,
+              },
+            ]}
+          >
+            <Search size={15} color={colors.textSecondary} strokeWidth={2.2} />
             <TextInput
               value={searchTerm}
               onChangeText={setSearchTerm}
               placeholder="Cari nama barang..."
-              placeholderTextColor="#94A3B8"
-              style={styles.searchInput}
+              placeholderTextColor={colors.placeholder}
+              style={[styles.searchInput, { color: colors.text }]}
             />
           </View>
 
@@ -136,26 +154,57 @@ export const MasterItemsScreen: React.FC = () => {
             <View style={{ flexDirection: 'row', gap: 6 }}>
               <TouchableOpacity
                 onPress={() => setSelectedCategory('all')}
-                style={[styles.catPill, selectedCategory === 'all' && styles.catPillActive]}
+                style={[
+                  styles.catPill,
+                  {
+                    backgroundColor:
+                      selectedCategory === 'all' ? colors.primarySoft : colors.surfaceSubtle,
+                    borderColor:
+                      selectedCategory === 'all' ? colors.primary : colors.border,
+                  },
+                ]}
               >
-                <Text style={styles.catPillText}>Semua ({items.length})</Text>
-              </TouchableOpacity>
-              {categories.map((cat) => (
-                <TouchableOpacity
-                  key={cat}
-                  onPress={() => setSelectedCategory(cat)}
-                  style={[styles.catPill, selectedCategory === cat && styles.catPillActive]}
+                <Text
+                  style={[
+                    styles.catPillText,
+                    { color: selectedCategory === 'all' ? colors.primary : colors.textSecondary },
+                  ]}
                 >
-                  <Text style={styles.catPillText}>{cat}</Text>
-                </TouchableOpacity>
-              ))}
+                  Semua ({items.length})
+                </Text>
+              </TouchableOpacity>
+              {categories.map((cat) => {
+                const active = selectedCategory === cat;
+                return (
+                  <TouchableOpacity
+                    key={cat}
+                    onPress={() => setSelectedCategory(cat)}
+                    style={[
+                      styles.catPill,
+                      {
+                        backgroundColor: active ? colors.primarySoft : colors.surfaceSubtle,
+                        borderColor: active ? colors.primary : colors.border,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.catPillText,
+                        { color: active ? colors.primary : colors.textSecondary },
+                      ]}
+                    >
+                      {cat}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
             </View>
           </ScrollView>
         </NeoCard>
 
         {filteredItems.length === 0 ? (
           <NeoCard style={{ padding: 28, alignItems: 'center' }}>
-            <Text style={{ fontSize: 13, fontWeight: '800', color: neoColors.muted }}>
+            <Text style={{ fontSize: 13, fontWeight: '600', color: colors.textMuted }}>
               Belum ada barang rencana belanja.
             </Text>
           </NeoCard>
@@ -164,25 +213,37 @@ export const MasterItemsScreen: React.FC = () => {
             <NeoCard key={it.id}>
               <View style={styles.rowBetween}>
                 <View style={{ flex: 1, paddingRight: 8 }}>
-                  <Text style={{ fontSize: 14, fontWeight: '900', color: neoColors.black }}>{it.name}</Text>
-                  <View style={{ flexDirection: 'row', marginTop: 5 }}>
-                    <NeoBadge label={it.category} bg={neoColors.yellowSoft} />
+                  <Text style={{ fontSize: 14, fontWeight: '700', color: colors.text }}>
+                    {it.name}
+                  </Text>
+                  <View style={{ flexDirection: 'row', marginTop: 6 }}>
+                    <NeoBadge
+                      label={it.category}
+                      bg={colors.orangeSoft}
+                      color={colors.orange}
+                    />
                   </View>
                   {it.notes ? (
-                    <Text style={{ fontSize: 11, fontWeight: '600', color: neoColors.muted, marginTop: 5 }}>
+                    <Text style={{ fontSize: 11, fontWeight: '400', color: colors.textMuted, marginTop: 6 }}>
                       {it.notes}
                     </Text>
                   ) : null}
                 </View>
                 <View style={{ alignItems: 'flex-end', gap: 8 }}>
-                  <Text style={{ fontSize: 14, fontWeight: '900', color: neoColors.black }}>
+                  <Text style={{ fontSize: 14, fontWeight: '800', color: colors.text }}>
                     {formatRupiah(it.price, isBalanceHidden)}
                   </Text>
                   <TouchableOpacity
                     onPress={() => handleDelete(it)}
-                    style={[styles.iconBtn, { backgroundColor: neoColors.roseBg }]}
+                    style={[
+                      styles.iconBtn,
+                      {
+                        backgroundColor: colors.dangerSoft,
+                        borderColor: colors.danger,
+                      },
+                    ]}
                   >
-                    <Trash2 size={13} color="#881337" strokeWidth={2.5} />
+                    <Trash2 size={13} color={colors.dangerText} strokeWidth={2.2} />
                   </TouchableOpacity>
                 </View>
               </View>
@@ -195,50 +256,26 @@ export const MasterItemsScreen: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: neoColors.bg },
-  kicker: { fontSize: 10, fontWeight: '900', color: neoColors.muted },
-  bigVal: { fontSize: 17, fontWeight: '900', color: neoColors.black, marginTop: 3 },
+  container: { flex: 1 },
+  kicker: { fontFamily: appFonts.bold, fontSize: 10, fontWeight: '700', letterSpacing: 0.5 },
+  bigVal: { fontFamily: appFonts.black, fontSize: 18, fontWeight: '900', marginTop: 4 },
   searchWrap: {
-    ...neoBoxStyle,
-    height: 40,
+    height: 42,
+    borderRadius: radius.md,
+    borderWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 10,
+    paddingHorizontal: 12,
     gap: 8,
   },
-  searchInput: { flex: 1, fontSize: 13, fontWeight: '700', color: neoColors.black },
+  searchInput: { flex: 1, fontFamily: appFonts.medium, fontSize: 13, fontWeight: '500' },
   catPill: {
-    paddingHorizontal: 11,
-    paddingVertical: 6,
-    borderRadius: 8,
-    borderWidth: 1.5,
-    borderColor: neoColors.black,
-    backgroundColor: neoColors.card,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: radius.pill,
+    borderWidth: 1,
   },
-  catPillActive: { backgroundColor: neoColors.yellow },
-  catPillText: { fontSize: 11, fontWeight: '900', color: neoColors.black },
+  catPillText: { fontFamily: appFonts.semibold, fontSize: 11, fontWeight: '600' },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
-  iconBtn: { padding: 6, borderRadius: 8, borderWidth: 1.5, borderColor: neoColors.black },
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.68)', justifyContent: 'center', padding: 14 },
-  dialog: {
-    backgroundColor: neoColors.card,
-    borderRadius: 16,
-    borderWidth: 3,
-    borderBottomWidth: 7,
-    borderRightWidth: 6,
-    borderColor: neoColors.black,
-    overflow: 'hidden',
-    maxHeight: '88%',
-  },
-  dialogHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: 14,
-    backgroundColor: neoColors.amberSoft,
-    borderBottomWidth: 2,
-    borderBottomColor: neoColors.black,
-  },
-  dialogTitle: { fontSize: 14, fontWeight: '900', textTransform: 'uppercase', color: neoColors.black },
-  closeBtn: { padding: 5, borderRadius: 8, borderWidth: 2, borderColor: neoColors.black, backgroundColor: neoColors.card },
+  iconBtn: { padding: 7, borderRadius: 10, borderWidth: 1 },
 });

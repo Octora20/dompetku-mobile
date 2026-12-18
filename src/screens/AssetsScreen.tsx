@@ -11,17 +11,20 @@ import {
 import { useNavigation } from '@react-navigation/native';
 import { Plus, Trash2 } from 'lucide-react-native';
 import { useAppData } from '../context/AppDataContext';
+import { useTheme } from '../context/ThemeContext';
 import { supabase } from '../lib/supabase';
 import {
   formatDate,
   formatRupiah,
 } from '../lib/formatters';
-import { neoColors } from '../theme/neo';
+import { appFonts } from '../theme/glass';
 import { NeoBadge, NeoButton, NeoCard } from '../components/ui/NeoUI';
 
 export const AssetsScreen: React.FC = () => {
   const navigation = useNavigation<any>();
   const { session, assets, isBalanceHidden, refresh, refreshing } = useAppData();
+  const { theme } = useTheme();
+  const { colors } = theme;
 
   const totalAssets = assets.reduce((s, a) => s + Number(a.estimated_value || 0), 0);
 
@@ -46,14 +49,18 @@ export const AssetsScreen: React.FC = () => {
   }
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: colors.bg }]}>
       <ScrollView
-        contentContainerStyle={{ padding: 14, paddingBottom: 28, gap: 12 }}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}
+        contentContainerStyle={{ padding: 16, paddingBottom: 32, gap: 12 }}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.primary} />
+        }
       >
-        <NeoCard bg={neoColors.yellowSoft}>
-          <Text style={{ fontSize: 10, fontWeight: '900', color: neoColors.muted }}>TOTAL NILAI ASET FISIK</Text>
-          <Text style={{ fontSize: 22, fontWeight: '900', color: neoColors.black, marginTop: 2 }}>
+        <NeoCard>
+          <Text style={[styles.kicker, { color: colors.textMuted }]}>
+            TOTAL NILAI ASET FISIK
+          </Text>
+          <Text style={[styles.heroVal, { color: colors.text }]}>
             {formatRupiah(totalAssets, isBalanceHidden)}
           </Text>
         </NeoCard>
@@ -61,13 +68,13 @@ export const AssetsScreen: React.FC = () => {
         <NeoButton
           title="Tambah Aset Fisik"
           variant="primary"
-          icon={<Plus size={15} color="#FFF" strokeWidth={3} />}
+          icon={<Plus size={15} color="#FFF" strokeWidth={2.6} />}
           onPress={() => navigation.navigate('ModuleForm', { mode: 'asset' })}
         />
 
         {assets.length === 0 ? (
           <NeoCard style={{ padding: 28, alignItems: 'center' }}>
-            <Text style={{ fontSize: 13, fontWeight: '800', color: neoColors.muted }}>
+            <Text style={{ fontSize: 13, fontWeight: '600', color: colors.textMuted }}>
               Belum ada aset fisik yang dicatat.
             </Text>
           </NeoCard>
@@ -75,30 +82,42 @@ export const AssetsScreen: React.FC = () => {
           assets.map((a) => (
             <NeoCard key={a.id}>
               <View style={styles.rowBetween}>
-                <Text style={{ fontSize: 15, fontWeight: '900', color: neoColors.black, flex: 1 }}>{a.name}</Text>
+                <Text style={[styles.assetName, { color: colors.text }]}>{a.name}</Text>
                 <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
-                  <NeoBadge label={a.type.toUpperCase()} bg={neoColors.amberBg} />
+                  <NeoBadge
+                    label={a.type.toUpperCase()}
+                    bg={colors.purpleSoft}
+                    color={colors.purple}
+                  />
                   <TouchableOpacity
                     onPress={() => handleDelete(a.id, a.name)}
-                    style={[styles.iconBtn, { backgroundColor: neoColors.roseBg }]}
+                    style={[
+                      styles.iconBtn,
+                      {
+                        backgroundColor: colors.dangerSoft,
+                        borderColor: colors.danger,
+                      },
+                    ]}
                   >
-                    <Trash2 size={13} color="#881337" strokeWidth={2.5} />
+                    <Trash2 size={13} color={colors.dangerText} strokeWidth={2.2} />
                   </TouchableOpacity>
                 </View>
               </View>
               {a.acquisition_date ? (
-                <Text style={{ fontSize: 11, fontWeight: '700', color: neoColors.muted, marginTop: 4 }}>
+                <Text style={{ fontSize: 11, fontWeight: '500', color: colors.textMuted, marginTop: 4 }}>
                   Diperoleh: {formatDate(a.acquisition_date)}
                 </Text>
               ) : null}
               {a.notes ? (
-                <Text style={{ fontSize: 11, fontWeight: '600', color: '#334155', marginTop: 4 }}>
+                <Text style={{ fontSize: 12, fontWeight: '500', color: colors.textSecondary, marginTop: 4 }}>
                   {a.notes}
                 </Text>
               ) : null}
-              <View style={styles.valRow}>
-                <Text style={{ fontSize: 11, fontWeight: '800', color: neoColors.muted }}>NILAI TAKSIRAN</Text>
-                <Text style={{ fontSize: 16, fontWeight: '900', color: neoColors.black }}>
+              <View style={[styles.valRow, { borderTopColor: colors.divider }]}>
+                <Text style={{ fontSize: 11, fontWeight: '700', color: colors.textMuted }}>
+                  NILAI TAKSIRAN
+                </Text>
+                <Text style={{ fontSize: 16, fontWeight: '800', color: colors.text }}>
                   {formatRupiah(a.estimated_value, isBalanceHidden)}
                 </Text>
               </View>
@@ -111,38 +130,18 @@ export const AssetsScreen: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: neoColors.bg },
+  container: { flex: 1 },
+  kicker: { fontFamily: appFonts.bold, fontSize: 10, fontWeight: '700', letterSpacing: 0.5 },
+  heroVal: { fontFamily: appFonts.black, fontSize: 24, fontWeight: '900', marginTop: 4 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  iconBtn: { padding: 6, borderRadius: 8, borderWidth: 1.5, borderColor: neoColors.black },
+  assetName: { fontFamily: appFonts.bold, fontSize: 15, fontWeight: '700', flex: 1 },
+  iconBtn: { padding: 7, borderRadius: 10, borderWidth: 1 },
   valRow: {
     marginTop: 12,
     paddingTop: 10,
-    borderTopWidth: 2,
-    borderTopColor: neoColors.black,
+    borderTopWidth: 1,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.68)', justifyContent: 'center', padding: 14 },
-  dialog: {
-    backgroundColor: neoColors.card,
-    borderRadius: 16,
-    borderWidth: 3,
-    borderBottomWidth: 7,
-    borderRightWidth: 6,
-    borderColor: neoColors.black,
-    overflow: 'hidden',
-    maxHeight: '88%',
-  },
-  dialogHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: 14,
-    backgroundColor: neoColors.amberSoft,
-    borderBottomWidth: 2,
-    borderBottomColor: neoColors.black,
-  },
-  dialogTitle: { fontSize: 14, fontWeight: '900', textTransform: 'uppercase', color: neoColors.black },
-  closeBtn: { padding: 5, borderRadius: 8, borderWidth: 2, borderColor: neoColors.black, backgroundColor: neoColors.card },
 });

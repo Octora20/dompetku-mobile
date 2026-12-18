@@ -12,8 +12,49 @@ import {
   Inter_900Black,
 } from '@expo-google-fonts/inter';
 import { AppDataProvider } from './src/context/AppDataContext';
+import { ThemeProvider, useTheme } from './src/context/ThemeContext';
 import { AppNavigator } from './src/navigation/AppNavigator';
-import { neoColors } from './src/theme/neo';
+import { radius } from './src/theme/glass';
+
+const AppRoot: React.FC<{ fontsLoaded: boolean }> = ({ fontsLoaded }) => {
+  const { theme } = useTheme();
+  const { colors } = theme;
+
+  if (!fontsLoaded) {
+    return (
+      <View
+        style={{
+          flex: 1,
+          backgroundColor: colors.bg,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <View
+          style={{
+            width: 58,
+            height: 58,
+            borderRadius: radius.lg,
+            backgroundColor: colors.surfaceElevated,
+            borderWidth: 1,
+            borderColor: colors.borderStrong,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <Text style={{ fontSize: 26, fontWeight: '800', color: colors.text }}>D</Text>
+        </View>
+      </View>
+    );
+  }
+
+  return (
+    <>
+      <StatusBar style={theme.statusBarStyle} />
+      <AppNavigator />
+    </>
+  );
+};
 
 export default function App() {
   const [fontsLoaded] = useFonts({
@@ -29,42 +70,13 @@ export default function App() {
     document.body.style.fontFamily = "'Inter_400Regular', 'Inter', sans-serif";
   }
 
-  if (!fontsLoaded) {
-    return (
-      <View
-        style={{
-          flex: 1,
-          backgroundColor: neoColors.bg,
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
-        <View
-          style={{
-            width: 52,
-            height: 52,
-            borderRadius: 14,
-            backgroundColor: neoColors.yellow,
-            borderWidth: 2,
-            borderBottomWidth: 5,
-            borderRightWidth: 4,
-            borderColor: neoColors.black,
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          <Text style={{ fontSize: 24, fontWeight: '900', color: neoColors.black }}>D</Text>
-        </View>
-      </View>
-    );
-  }
-
   return (
     <SafeAreaProvider>
-      <AppDataProvider>
-        <StatusBar style="dark" />
-        <AppNavigator />
-      </AppDataProvider>
+      <ThemeProvider>
+        <AppDataProvider>
+          <AppRoot fontsLoaded={fontsLoaded} />
+        </AppDataProvider>
+      </ThemeProvider>
     </SafeAreaProvider>
   );
 }

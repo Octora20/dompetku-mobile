@@ -11,14 +11,17 @@ import {
 import { useNavigation } from '@react-navigation/native';
 import { Plus, Trash2 } from 'lucide-react-native';
 import { useAppData } from '../context/AppDataContext';
+import { useTheme } from '../context/ThemeContext';
 import { supabase } from '../lib/supabase';
-import { neoColors } from '../theme/neo';
+import { appFonts, radius } from '../theme/glass';
 import { NeoBadge, NeoButton, NeoCard } from '../components/ui/NeoUI';
 import { getCategoryIconComponent } from '../lib/categoryIcons';
 
 export const CategoriesScreen: React.FC = () => {
   const navigation = useNavigation<any>();
   const { session, categories, refresh, refreshing } = useAppData();
+  const { theme } = useTheme();
+  const { colors } = theme;
 
   const expenseCats = categories.filter((c) => c.type === 'expense');
   const incomeCats = categories.filter((c) => c.type === 'income');
@@ -44,41 +47,64 @@ export const CategoriesScreen: React.FC = () => {
   }
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: colors.bg }]}>
       <ScrollView
-        contentContainerStyle={{ padding: 14, paddingBottom: 28, gap: 14 }}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}
+        contentContainerStyle={{ padding: 16, paddingBottom: 32, gap: 14 }}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.primary} />
+        }
       >
         <NeoButton
           title="Tambah Kategori Baru"
           variant="primary"
-          icon={<Plus size={15} color="#FFF" strokeWidth={3} />}
+          icon={<Plus size={15} color="#FFF" strokeWidth={2.6} />}
           onPress={() => navigation.navigate('ModuleForm', { mode: 'category' })}
         />
 
         <NeoCard>
-          <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>KATEGORI PENGELUARAN</Text>
-            <NeoBadge label={`${expenseCats.length}`} bg={neoColors.roseBg} />
+          <View style={[styles.sectionHeader, { borderBottomColor: colors.divider }]}>
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>
+              KATEGORI PENGELUARAN
+            </Text>
+            <NeoBadge
+              label={`${expenseCats.length}`}
+              bg={colors.expenseSoft}
+              color={colors.expenseText}
+            />
           </View>
-          <View style={{ gap: 8, marginTop: 10 }}>
+          <View style={{ gap: 8, marginTop: 12 }}>
             {expenseCats.map((c) => (
-              <View key={c.id} style={styles.catRow}>
+              <View
+                key={c.id}
+                style={[
+                  styles.catRow,
+                  {
+                    backgroundColor: colors.surfaceSubtle,
+                    borderColor: colors.border,
+                  },
+                ]}
+              >
                 <View style={styles.catLeft}>
-                  <View style={[styles.catIconBox, { backgroundColor: neoColors.yellowSoft }]}>
-                    {getCategoryIconComponent(c.icon, 15, neoColors.black)}
+                  <View style={[styles.catIconBox, { backgroundColor: colors.expenseSoft }]}>
+                    {getCategoryIconComponent(c.icon, 15, colors.expenseText)}
                   </View>
-                  <Text style={styles.catName}>{c.name}</Text>
+                  <Text style={[styles.catName, { color: colors.text }]}>{c.name}</Text>
                 </View>
                 {!c.is_system ? (
                   <TouchableOpacity
                     onPress={() => handleDelete(c.id, c.name)}
-                    style={[styles.iconBtn, { backgroundColor: neoColors.roseBg }]}
+                    style={[
+                      styles.iconBtn,
+                      {
+                        backgroundColor: colors.dangerSoft,
+                        borderColor: colors.danger,
+                      },
+                    ]}
                   >
-                    <Trash2 size={13} color="#881337" strokeWidth={2.5} />
+                    <Trash2 size={13} color={colors.dangerText} strokeWidth={2.2} />
                   </TouchableOpacity>
                 ) : (
-                  <NeoBadge label="Sistem" bg="#F1F5F9" />
+                  <NeoBadge label="Sistem" bg={colors.surfaceElevated} color={colors.textMuted} />
                 )}
               </View>
             ))}
@@ -86,28 +112,49 @@ export const CategoriesScreen: React.FC = () => {
         </NeoCard>
 
         <NeoCard>
-          <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>KATEGORI PEMASUKAN</Text>
-            <NeoBadge label={`${incomeCats.length}`} bg={neoColors.emeraldBg} />
+          <View style={[styles.sectionHeader, { borderBottomColor: colors.divider }]}>
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>
+              KATEGORI PEMASUKAN
+            </Text>
+            <NeoBadge
+              label={`${incomeCats.length}`}
+              bg={colors.incomeSoft}
+              color={colors.incomeText}
+            />
           </View>
-          <View style={{ gap: 8, marginTop: 10 }}>
+          <View style={{ gap: 8, marginTop: 12 }}>
             {incomeCats.map((c) => (
-              <View key={c.id} style={styles.catRow}>
+              <View
+                key={c.id}
+                style={[
+                  styles.catRow,
+                  {
+                    backgroundColor: colors.surfaceSubtle,
+                    borderColor: colors.border,
+                  },
+                ]}
+              >
                 <View style={styles.catLeft}>
-                  <View style={[styles.catIconBox, { backgroundColor: neoColors.emeraldBg }]}>
-                    {getCategoryIconComponent(c.icon, 15, neoColors.black)}
+                  <View style={[styles.catIconBox, { backgroundColor: colors.incomeSoft }]}>
+                    {getCategoryIconComponent(c.icon, 15, colors.incomeText)}
                   </View>
-                  <Text style={styles.catName}>{c.name}</Text>
+                  <Text style={[styles.catName, { color: colors.text }]}>{c.name}</Text>
                 </View>
                 {!c.is_system ? (
                   <TouchableOpacity
                     onPress={() => handleDelete(c.id, c.name)}
-                    style={[styles.iconBtn, { backgroundColor: neoColors.roseBg }]}
+                    style={[
+                      styles.iconBtn,
+                      {
+                        backgroundColor: colors.dangerSoft,
+                        borderColor: colors.danger,
+                      },
+                    ]}
                   >
-                    <Trash2 size={13} color="#881337" strokeWidth={2.5} />
+                    <Trash2 size={13} color={colors.dangerText} strokeWidth={2.2} />
                   </TouchableOpacity>
                 ) : (
-                  <NeoBadge label="Sistem" bg="#F1F5F9" />
+                  <NeoBadge label="Sistem" bg={colors.surfaceElevated} color={colors.textMuted} />
                 )}
               </View>
             ))}
@@ -119,25 +166,22 @@ export const CategoriesScreen: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: neoColors.bg },
+  container: { flex: 1 },
   sectionHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingBottom: 10,
-    borderBottomWidth: 2,
-    borderBottomColor: neoColors.black,
+    borderBottomWidth: 1,
   },
-  sectionTitle: { fontSize: 12, fontWeight: '900', color: neoColors.black },
+  sectionTitle: { fontFamily: appFonts.bold, fontSize: 12, fontWeight: '700', letterSpacing: 0.5 },
   catRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     padding: 10,
-    borderRadius: 10,
-    borderWidth: 1.5,
-    borderColor: neoColors.black,
-    backgroundColor: neoColors.card,
+    borderRadius: radius.md,
+    borderWidth: 1,
   },
   catLeft: {
     flexDirection: 'row',
@@ -147,35 +191,12 @@ const styles = StyleSheet.create({
     paddingRight: 8,
   },
   catIconBox: {
-    width: 30,
-    height: 30,
-    borderRadius: 8,
-    borderWidth: 1.5,
-    borderColor: neoColors.black,
+    width: 32,
+    height: 32,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  catName: { fontSize: 13, fontWeight: '800', color: neoColors.black },
-  iconBtn: { padding: 6, borderRadius: 8, borderWidth: 1.5, borderColor: neoColors.black },
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.68)', justifyContent: 'center', padding: 14 },
-  dialog: {
-    backgroundColor: neoColors.card,
-    borderRadius: 16,
-    borderWidth: 3,
-    borderBottomWidth: 7,
-    borderRightWidth: 6,
-    borderColor: neoColors.black,
-    overflow: 'hidden',
-  },
-  dialogHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: 14,
-    backgroundColor: neoColors.amberSoft,
-    borderBottomWidth: 2,
-    borderBottomColor: neoColors.black,
-  },
-  dialogTitle: { fontSize: 14, fontWeight: '900', textTransform: 'uppercase', color: neoColors.black },
-  closeBtn: { padding: 5, borderRadius: 8, borderWidth: 2, borderColor: neoColors.black, backgroundColor: neoColors.card },
+  catName: { fontFamily: appFonts.semibold, fontSize: 13, fontWeight: '600' },
+  iconBtn: { padding: 7, borderRadius: 10, borderWidth: 1 },
 });

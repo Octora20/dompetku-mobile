@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  Animated,
   View,
   Text,
   ScrollView,
@@ -8,7 +9,8 @@ import {
   Pressable,
   StyleSheet,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BlurView } from 'expo-blur';
 import {
   Eye,
   EyeOff,
@@ -22,8 +24,10 @@ import {
   ChevronDown,
   ChevronUp,
   Check,
+  Calendar,
 } from 'lucide-react-native';
 import { useAppData } from '../context/AppDataContext';
+import { useTheme } from '../context/ThemeContext';
 import {
   formatDate,
   formatRupiah,
@@ -31,8 +35,16 @@ import {
   getCurrentMonthKey,
   getCurrentMonthLabel,
 } from '../lib/formatters';
-import { neoColors, neoBoxStyle } from '../theme/neo';
-import { NeoBadge, NeoButton, NeoCard } from '../components/ui/NeoUI';
+import { appFonts, radius } from '../theme/glass';
+import {
+  BlurTargetView,
+  GlassBackdrop,
+  GlassBlurView,
+  NeoBadge,
+  NeoButton,
+  NeoCard,
+  ProgressiveEdgeBlur,
+} from '../components/ui/NeoUI';
 
 export const DashboardScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
   const {
@@ -49,11 +61,44 @@ export const DashboardScreen: React.FC<{ navigation: any }> = ({ navigation }) =
     refresh,
     refreshing,
   } = useAppData();
+  const { theme, getBlurTarget, registerBlurTarget } = useTheme();
+  const { colors } = theme;
+  const insets = useSafeAreaInsets();
+  const setBlurRef = useCallback(
+    (node: React.ComponentRef<typeof View> | null) => registerBlurTarget('Beranda', node),
+    [registerBlurTarget]
+  );
+  const blurTargetRef = getBlurTarget('Beranda');
+  const topBarHeight = insets.top + 58;
 
   const [wsModalOpen, setWsModalOpen] = useState(false);
+  const [wsMounted, setWsMounted] = useState(false);
+  const wsAnim = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    if (wsModalOpen) {
+      setWsMounted(true);
+      Animated.spring(wsAnim, {
+        toValue: 1,
+        useNativeDriver: true,
+        damping: 13,
+        stiffness: 240,
+        mass: 0.65,
+      }).start();
+    } else {
+      Animated.timing(wsAnim, {
+        toValue: 0,
+        duration: 150,
+        useNativeDriver: true,
+      }).start(({ finished }) => {
+        if (finished) setWsMounted(false);
+      });
+    }
+  }, [wsModalOpen, wsAnim]);
 
   const currentMonthKey = getCurrentMonthKey();
   const currentMonthLabel = getCurrentMonthLabel();
+  const shortMonthLabel = `${currentMonthLabel.slice(0, 3)} ${currentMonthKey.slice(2, 4)}`;
 
   const monthlyTransactions = filteredTransactions.filter(
     (t) => !t.is_deleted && t.date?.slice(0, 7) === currentMonthKey
@@ -130,162 +175,146 @@ export const DashboardScreen: React.FC<{ navigation: any }> = ({ navigation }) =
     wsOptions.find((w) => w.value === selectedWorkspace)?.label || 'Semua Workspace';
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top']}>
-      {/* Top App Bar */}
-      <View style={styles.topBar}>
-        <View style={styles.brandRow}>
-          <View style={styles.logoBox}>
-            <Text style={styles.logoLetter}>D</Text>
-          </View>
-          <View>
-            <Text style={styles.brandTitle}>DompetKu</Text>
-            <TouchableOpacity
-              onPress={() => setWsModalOpen((p) => !p)}
-              style={styles.wsBtn}
-            >
-              <Text style={styles.wsText} numberOfLines={1}>
-                {currentWsLabel}
-              </Text>
-              {wsModalOpen ? (
-                <ChevronUp size={12} color={neoColors.black} strokeWidth={3} />
+    <View style={[styles.safeArea, { backgroundColor: colors.bg }]}>
+      <BlurTargetView ref={setBlurRef} style={{ flex: 1 }}>
+        <View style={{ flex: 1, backgroundColor: colors.bg }}>
+          <GlassBackdrop />
+          <ScrollView
+          contentContainerStyle={[
+            styles.scrollContent,
+            { paddingTop: topBarHeight + 16 },
+          ]}
+          showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={refresh}
+              tintColor={colors.primary}
+              progressViewOffset={topBarHeight}
+            />
+          }
+        >
+        {/* Hero Balance Section */}
+        <View style={styles.heroSection}>
+          <View style={styles.heroLabelRow}>
+            <Text style={[styles.heroLabel, { color: colors.textSecondary }]}>
+              Total Saldo Kas & Bank
+            </Text>
+            <TouchableOpacity onPress={toggleBalanceHidden} hitSlop={8}>
+              {isBalanceHidden ? (
+                <EyeOff size={16} color={colors.textSecondary} strokeWidth={2.2} />
               ) : (
-                <ChevronDown size={12} color={neoColors.black} strokeWidth={3} />
+                <Eye size={16} color={colors.textSecondary} strokeWidth={2.2} />
               )}
             </TouchableOpacity>
           </View>
-        </View>
-
-        <View style={styles.topActions}>
-          <TouchableOpacity onPress={toggleBalanceHidden} style={styles.eyeBtn}>
-            {isBalanceHidden ? (
-              <EyeOff size={16} color={neoColors.black} strokeWidth={2.5} />
-            ) : (
-              <Eye size={16} color={neoColors.black} strokeWidth={2.5} />
-            )}
-          </TouchableOpacity>
-          <NeoButton
-            title="Catat"
-            variant="yellow"
-            compact
-            icon={<Plus size={14} color={neoColors.black} strokeWidth={3} />}
-            onPress={openQuickTx}
-          />
-        </View>
-      </View>
-
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={refresh} />
-        }
-      >
-        {/* Month Banner */}
-        <View style={styles.monthBanner}>
-          <Text style={styles.monthBannerLabel}>RINGKASAN BULAN BERJALAN: </Text>
-          <View style={styles.monthPill}>
-            <Text style={styles.monthPillText}>{currentMonthLabel.toUpperCase()}</Text>
+          <Text
+            style={[styles.heroAmount, { color: colors.text }]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+          >
+            {formatRupiah(totalBalance, isBalanceHidden)}
+          </Text>
+          <View style={styles.heroMetaRow}>
+            <View style={[styles.heroDot, { backgroundColor: colors.income }]} />
+            <Text style={[styles.heroMeta, { color: colors.textMuted }]}>
+              {filteredAccounts.length} Rekening Aktif • {currentMonthLabel}
+            </Text>
           </View>
         </View>
 
-        {/* 2x2 KPI Grid */}
-        <View style={styles.kpiGrid}>
-          <NeoCard style={styles.kpiCard}>
-            <View style={styles.kpiTop}>
-              <Text style={styles.kpiLabel}>TOTAL SALDO KAS & BANK</Text>
-              <View style={[styles.kpiIconBox, { backgroundColor: neoColors.yellowSoft }]}>
-                <Wallet size={14} color={neoColors.black} strokeWidth={2.5} />
-              </View>
-            </View>
-            <Text style={styles.kpiValue} numberOfLines={1} adjustsFontSizeToFit>
-              {formatRupiah(totalBalance, isBalanceHidden)}
-            </Text>
-            <NeoBadge
-              label={`${filteredAccounts.length} Rekening Aktif`}
-              bg={neoColors.emeraldBg}
-              style={{ alignSelf: 'flex-start', marginTop: 8 }}
-            />
-          </NeoCard>
-
-          <NeoCard style={styles.kpiCard}>
-            <View style={styles.kpiTop}>
-              <Text style={styles.kpiLabel}>PEMASUKAN BULAN INI</Text>
-              <View style={[styles.kpiIconBox, { backgroundColor: neoColors.emeraldBg }]}>
-                <ArrowDown size={14} color={neoColors.black} strokeWidth={2.5} />
-              </View>
+        {/* Income & Expense 2-Column Glass Cards */}
+        <View style={styles.kpiRow}>
+          <NeoCard style={styles.kpiHalfCard}>
+            <View style={[styles.circleIcon, { backgroundColor: colors.income }]}>
+              <ArrowDown size={17} color="#FFFFFF" strokeWidth={2.6} />
             </View>
             <Text
-              style={[styles.kpiValue, { color: neoColors.emerald }]}
+              style={[styles.kpiValue, { color: colors.text }]}
               numberOfLines={1}
               adjustsFontSizeToFit
             >
               {formatRupiah(incomeTotal, isBalanceHidden)}
             </Text>
-            <Text style={styles.kpiSub}>
+            <Text style={[styles.kpiLabel, { color: colors.textSecondary }]}>Pemasukan</Text>
+            <Text style={[styles.kpiSub, { color: colors.textMuted }]}>
               {incomeTransactions.length} transaksi masuk
             </Text>
           </NeoCard>
 
-          <NeoCard style={styles.kpiCard}>
-            <View style={styles.kpiTop}>
-              <Text style={styles.kpiLabel}>PENGELUARAN BULAN INI</Text>
-              <View style={[styles.kpiIconBox, { backgroundColor: neoColors.roseBg }]}>
-                <ArrowUp size={14} color={neoColors.black} strokeWidth={2.5} />
-              </View>
+          <NeoCard style={styles.kpiHalfCard}>
+            <View style={[styles.circleIcon, { backgroundColor: colors.expense }]}>
+              <ArrowUp size={17} color="#FFFFFF" strokeWidth={2.6} />
             </View>
             <Text
-              style={[styles.kpiValue, { color: neoColors.rose }]}
+              style={[styles.kpiValue, { color: colors.text }]}
               numberOfLines={1}
               adjustsFontSizeToFit
             >
               {formatRupiah(expenseTotal, isBalanceHidden)}
             </Text>
-            <Text style={styles.kpiSub}>
+            <Text style={[styles.kpiLabel, { color: colors.textSecondary }]}>Pengeluaran</Text>
+            <Text style={[styles.kpiSub, { color: colors.textMuted }]}>
               {expenseTransactions.length} transaksi keluar
             </Text>
           </NeoCard>
-
-          <NeoCard style={styles.kpiCard}>
-            <View style={styles.kpiTop}>
-              <Text style={styles.kpiLabel}>NET CASH FLOW</Text>
-              <View style={[styles.kpiIconBox, { backgroundColor: neoColors.indigoBg }]}>
-                {isNetPositive ? (
-                  <TrendingUp size={14} color={neoColors.black} strokeWidth={2.5} />
-                ) : (
-                  <TrendingDown size={14} color={neoColors.black} strokeWidth={2.5} />
-                )}
-              </View>
-            </View>
-            <Text
-              style={[
-                styles.kpiValue,
-                { color: isNetPositive ? neoColors.emerald : neoColors.rose },
-              ]}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-            >
-              {isNetPositive ? '+' : ''}
-              {formatRupiah(netCashFlow, isBalanceHidden)}
-            </Text>
-            <View style={styles.savingsRow}>
-              <Text style={styles.kpiSub}>Rasio Simpanan:</Text>
-              <NeoBadge
-                label={`${savingsRate}%`}
-                bg={savingsRate >= 20 ? neoColors.emeraldBg : neoColors.yellowSoft}
-              />
-            </View>
-          </NeoCard>
         </View>
 
+        {/* Net Cash Flow Card */}
+        <NeoCard style={{ marginTop: 12 }}>
+          <View style={styles.netRow}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
+              <View
+                style={[
+                  styles.netIconBox,
+                  {
+                    backgroundColor: isNetPositive ? colors.incomeSoft : colors.dangerSoft,
+                  },
+                ]}
+              >
+                {isNetPositive ? (
+                  <TrendingUp size={18} color={colors.income} strokeWidth={2.4} />
+                ) : (
+                  <TrendingDown size={18} color={colors.danger} strokeWidth={2.4} />
+                )}
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.netLabel, { color: colors.textSecondary }]}>
+                  Net Cash Flow
+                </Text>
+                <Text
+                  style={[
+                    styles.netValue,
+                    { color: isNetPositive ? colors.incomeText : colors.dangerText },
+                  ]}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                >
+                  {isNetPositive ? '+' : ''}
+                  {formatRupiah(netCashFlow, isBalanceHidden)}
+                </Text>
+              </View>
+            </View>
+            <NeoBadge
+              label={`Simpanan ${savingsRate}%`}
+              bg={savingsRate >= 20 ? colors.incomeSoft : colors.warningSoft}
+              color={savingsRate >= 20 ? colors.incomeText : colors.warningText}
+            />
+          </View>
+        </NeoCard>
+
         {/* 7-Day Cash Flow Bar Chart */}
-        <NeoCard style={{ marginTop: 14 }}>
-          <View style={styles.sectionHeader}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <Activity size={16} color={neoColors.black} strokeWidth={2.5} />
-              <Text style={styles.sectionTitle}>Arus Kas 7 Hari Terakhir</Text>
+        <NeoCard style={{ marginTop: 12 }}>
+          <View style={[styles.sectionHeader, { borderBottomColor: colors.divider }]}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Activity size={16} color={colors.primary} strokeWidth={2.3} />
+              <Text style={[styles.sectionTitle, { color: colors.text }]}>
+                Arus Kas 7 Hari Terakhir
+              </Text>
             </View>
             <View style={{ flexDirection: 'row', gap: 6 }}>
-              <NeoBadge label="Masuk" bg={neoColors.emeraldBg} />
-              <NeoBadge label="Keluar" bg={neoColors.roseBg} />
+              <NeoBadge label="Masuk" bg={colors.incomeSoft} color={colors.incomeText} />
+              <NeoBadge label="Keluar" bg={colors.expenseSoft} color={colors.expenseText} />
             </View>
           </View>
 
@@ -293,25 +322,33 @@ export const DashboardScreen: React.FC<{ navigation: any }> = ({ navigation }) =
             {last7Days.map((day) => {
               const inc = dayMap[day.key].income;
               const exp = dayMap[day.key].expense;
-              const incH = inc > 0 ? Math.max(8, Math.round((inc / maxChartVal) * 90)) : 2;
-              const expH = exp > 0 ? Math.max(8, Math.round((exp / maxChartVal) * 90)) : 2;
+              const incH = inc > 0 ? Math.max(8, Math.round((inc / maxChartVal) * 88)) : 3;
+              const expH = exp > 0 ? Math.max(8, Math.round((exp / maxChartVal) * 88)) : 3;
               return (
                 <View key={day.key} style={styles.barGroup}>
                   <View style={styles.barsRow}>
                     <View
                       style={[
                         styles.bar,
-                        { height: incH, backgroundColor: '#10B981' },
+                        {
+                          height: incH,
+                          backgroundColor: colors.income,
+                          opacity: inc > 0 ? 1 : 0.25,
+                        },
                       ]}
                     />
                     <View
                       style={[
                         styles.bar,
-                        { height: expH, backgroundColor: '#F43F5E' },
+                        {
+                          height: expH,
+                          backgroundColor: colors.expense,
+                          opacity: exp > 0 ? 1 : 0.25,
+                        },
                       ]}
                     />
                   </View>
-                  <Text style={styles.barLabel}>{day.label}</Text>
+                  <Text style={[styles.barLabel, { color: colors.textMuted }]}>{day.label}</Text>
                 </View>
               );
             })}
@@ -319,36 +356,48 @@ export const DashboardScreen: React.FC<{ navigation: any }> = ({ navigation }) =
         </NeoCard>
 
         {/* Status Kesehatan Kas */}
-        <NeoCard bg={neoColors.amberSoft} style={{ marginTop: 14 }}>
-          <Text style={styles.healthKicker}>STATUS KESEHATAN KAS</Text>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 }}>
+        <NeoCard style={{ marginTop: 12 }}>
+          <Text style={[styles.healthKicker, { color: colors.textMuted }]}>
+            STATUS KESEHATAN KAS
+          </Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 }}>
             <View
               style={[
                 styles.healthDot,
-                { backgroundColor: isNetPositive ? '#34D399' : '#F43F5E' },
+                { backgroundColor: isNetPositive ? colors.income : colors.danger },
               ]}
             />
-            <Text style={styles.healthTitle}>
+            <Text style={[styles.healthTitle, { color: colors.text }]}>
               {isNetPositive ? 'Surplus Finansial' : 'Defisit Pengeluaran'}
             </Text>
           </View>
-          <Text style={styles.healthDesc}>
+          <Text style={[styles.healthDesc, { color: colors.textSecondary }]}>
             {isNetPositive
               ? 'Arus kas Anda bertumbuh sehat dengan penerimaan lebih tinggi dibanding beban.'
               : 'Pengeluaran melebihi pemasukan. Evaluasi pos biaya non-esensial Anda.'}
           </Text>
-          <View style={styles.healthStats}>
+          <View style={[styles.healthStats, { borderTopColor: colors.divider }]}>
             <View style={styles.healthRow}>
-              <Text style={styles.healthKey}>Plafon Anggaran:</Text>
-              <Text style={styles.healthVal}>{formatRupiah(totalBudgetLimit, isBalanceHidden)}</Text>
+              <Text style={[styles.healthKey, { color: colors.textSecondary }]}>
+                Plafon Anggaran:
+              </Text>
+              <Text style={[styles.healthVal, { color: colors.text }]}>
+                {formatRupiah(totalBudgetLimit, isBalanceHidden)}
+              </Text>
             </View>
             <View style={styles.healthRow}>
-              <Text style={styles.healthKey}>Sisa Plafon:</Text>
-              <Text style={styles.healthVal}>{formatRupiah(sisaPlafon, isBalanceHidden)}</Text>
+              <Text style={[styles.healthKey, { color: colors.textSecondary }]}>
+                Sisa Plafon:
+              </Text>
+              <Text style={[styles.healthVal, { color: colors.text }]}>
+                {formatRupiah(sisaPlafon, isBalanceHidden)}
+              </Text>
             </View>
             <View style={styles.healthRow}>
-              <Text style={styles.healthKey}>Kewajiban Belum Lunas:</Text>
-              <Text style={[styles.healthVal, { color: neoColors.rose }]}>
+              <Text style={[styles.healthKey, { color: colors.textSecondary }]}>
+                Kewajiban Belum Lunas:
+              </Text>
+              <Text style={[styles.healthVal, { color: colors.dangerText }]}>
                 {formatRupiah(totalObligations, isBalanceHidden)}
               </Text>
             </View>
@@ -356,23 +405,24 @@ export const DashboardScreen: React.FC<{ navigation: any }> = ({ navigation }) =
         </NeoCard>
 
         {/* Transaksi Terbaru */}
-        <NeoCard style={{ marginTop: 14, padding: 0, overflow: 'hidden' }}>
-          <View style={styles.recentHeader}>
+        <NeoCard style={{ marginTop: 12, padding: 0, overflow: 'hidden' }}>
+          <View style={[styles.recentHeader, { borderBottomColor: colors.divider }]}>
             <View>
-              <Text style={styles.sectionTitle}>Transaksi Terbaru</Text>
-              <Text style={styles.recentSub}>5 mutasi terakhir tersimpan</Text>
+              <Text style={[styles.sectionTitle, { color: colors.text }]}>Terbaru</Text>
+              <Text style={[styles.recentSub, { color: colors.textMuted }]}>
+                5 mutasi terakhir tersimpan
+              </Text>
             </View>
-            <NeoButton
-              title="Lihat Semua"
-              variant="secondary"
-              compact
-              onPress={() => navigation.navigate('Transaksi')}
-            />
+            <TouchableOpacity onPress={() => navigation.navigate('Transaksi')}>
+              <Text style={[styles.seeAllText, { color: colors.textSecondary }]}>
+                Lihat semua
+              </Text>
+            </TouchableOpacity>
           </View>
 
           {filteredTransactions.length === 0 ? (
-            <View style={{ padding: 24, alignItems: 'center' }}>
-              <Text style={{ fontSize: 12, fontWeight: '700', color: neoColors.muted }}>
+            <View style={{ padding: 28, alignItems: 'center' }}>
+              <Text style={{ fontSize: 13, fontWeight: '600', color: colors.textMuted }}>
                 Belum ada transaksi tersimpan.
               </Text>
             </View>
@@ -387,12 +437,28 @@ export const DashboardScreen: React.FC<{ navigation: any }> = ({ navigation }) =
                 isAdjustment && (tx.tags?.includes('defisit') || tx.description?.includes('(-'));
 
               const amtColor = isIncome
-                ? neoColors.emerald
+                ? colors.incomeText
                 : isTransfer
-                ? neoColors.indigo
+                ? colors.primary
                 : isAdjustment
-                ? neoColors.amberText
-                : neoColors.rose;
+                ? colors.warningText
+                : colors.text;
+
+              const dotBg = isIncome
+                ? colors.incomeSoft
+                : isTransfer
+                ? colors.primarySoft
+                : isAdjustment
+                ? colors.warningSoft
+                : colors.orangeSoft;
+
+              const dotFg = isIncome
+                ? colors.income
+                : isTransfer
+                ? colors.primary
+                : isAdjustment
+                ? colors.warning
+                : colors.orange;
 
               const sign = isIncome
                 ? '+'
@@ -411,14 +477,17 @@ export const DashboardScreen: React.FC<{ navigation: any }> = ({ navigation }) =
                   key={tx.id}
                   style={[
                     styles.txRow,
-                    idx > 0 && { borderTopWidth: 1.5, borderTopColor: '#EAE8DE' },
+                    idx > 0 && { borderTopWidth: 1, borderTopColor: colors.divider },
                   ]}
                 >
-                  <View style={{ flex: 1, paddingRight: 8 }}>
-                    <Text style={styles.txDesc} numberOfLines={1}>
+                  <View style={[styles.txAvatar, { backgroundColor: dotBg }]}>
+                    <Wallet size={16} color={dotFg} strokeWidth={2.2} />
+                  </View>
+                  <View style={{ flex: 1, paddingRight: 10 }}>
+                    <Text style={[styles.txDesc, { color: colors.text }]} numberOfLines={1}>
                       {tx.description}
                     </Text>
-                    <Text style={styles.txMeta}>
+                    <Text style={[styles.txMeta, { color: colors.textMuted }]} numberOfLines={1}>
                       {formatDate(tx.date)} • {tx.source_account?.name || '-'} •{' '}
                       {isAdjustment ? 'Penyesuaian' : tx.category?.name || 'Umum'}
                     </Text>
@@ -432,220 +501,386 @@ export const DashboardScreen: React.FC<{ navigation: any }> = ({ navigation }) =
             })
           )}
         </NeoCard>
-      </ScrollView>
+          </ScrollView>
+        </View>
+      </BlurTargetView>
+
+      {/* Floating Top App Bar with Progressive Blur & Gradient Fade */}
+      <View
+        pointerEvents="box-none"
+        style={[styles.topBarOverlay, { paddingTop: insets.top }]}
+      >
+        <ProgressiveEdgeBlur
+          position="top"
+          height={topBarHeight + 68}
+          blurTarget={blurTargetRef}
+        />
+        <View style={styles.topBar}>
+          <View style={styles.brandRow}>
+            <View style={[styles.logoBox, { backgroundColor: colors.orange }]}>
+              <Text style={styles.logoLetter}>D</Text>
+            </View>
+            <TouchableOpacity
+              onPress={() => setWsModalOpen((p) => !p)}
+              style={[
+                styles.wsPillWrap,
+                {
+                  borderColor: colors.navBorder,
+                  ...theme.cardShadow,
+                },
+              ]}
+            >
+              <GlassBlurView
+                blurTarget={blurTargetRef}
+                borderRadius={radius.pill}
+                overlayColor={colors.navBg}
+                style={styles.wsPill}
+              >
+                <Text style={[styles.wsText, { color: colors.text }]} numberOfLines={1}>
+                  {currentWsLabel}
+                </Text>
+                {wsModalOpen ? (
+                  <ChevronUp size={13} color={colors.textSecondary} strokeWidth={2.5} />
+                ) : (
+                  <ChevronDown size={13} color={colors.textSecondary} strokeWidth={2.5} />
+                )}
+              </GlassBlurView>
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.topActions}>
+            <View
+              style={[
+                styles.monthChipWrap,
+                {
+                  borderColor: colors.navBorder,
+                  ...theme.cardShadow,
+                },
+              ]}
+            >
+              <GlassBlurView
+                blurTarget={blurTargetRef}
+                borderRadius={radius.pill}
+                overlayColor={colors.navBg}
+                style={styles.monthChip}
+              >
+                <Calendar size={12} color={colors.textSecondary} strokeWidth={2.2} />
+                <Text style={[styles.monthChipText, { color: colors.text }]}>
+                  {shortMonthLabel}
+                </Text>
+              </GlassBlurView>
+            </View>
+            <TouchableOpacity
+              onPress={openQuickTx}
+              style={[
+                styles.iconCircleWrap,
+                {
+                  borderColor: colors.navBorder,
+                  ...theme.cardShadow,
+                },
+              ]}
+            >
+              <GlassBlurView
+                blurTarget={blurTargetRef}
+                borderRadius={18}
+                overlayColor={colors.navBg}
+                style={styles.iconCircleBtn}
+              >
+                <Plus size={17} color={colors.text} strokeWidth={2.4} />
+              </GlassBlurView>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </View>
 
       {/* Top-anchored Workspace Dropdown */}
-      {wsModalOpen ? (
-        <View style={styles.wsDropdownPortal} pointerEvents="box-none">
+      {wsMounted ? (
+        <View
+          style={[styles.wsDropdownPortal, { top: topBarHeight + 4 }]}
+          pointerEvents="box-none"
+        >
           <Pressable
             style={styles.wsBackdrop}
             onPress={() => setWsModalOpen(false)}
           />
-          <View style={styles.wsDropdownCard}>
-            <ScrollView style={{ maxHeight: 260 }} keyboardShouldPersistTaps="handled">
-              {wsOptions.map((opt, idx) => {
-                const active = opt.value === selectedWorkspace;
-                return (
-                  <Pressable
-                    key={opt.value}
-                    unstable_pressDelay={0}
-                    onPress={() => {
-                      setSelectedWorkspace(opt.value);
-                      setWsModalOpen(false);
-                    }}
-                    style={[
-                      styles.wsOption,
-                      active && { backgroundColor: neoColors.yellowSoft },
-                      idx === wsOptions.length - 1 && { borderBottomWidth: 0 },
-                    ]}
-                  >
-                    <Text style={{ fontSize: 13, fontWeight: '800', color: neoColors.black }}>
-                      {opt.label}
-                    </Text>
-                    {active ? <Check size={16} color={neoColors.black} strokeWidth={3} /> : null}
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
-          </View>
+          <Animated.View
+            style={[
+              styles.wsDropdownCard,
+              {
+                borderColor: colors.navBorder,
+                ...theme.cardShadow,
+                opacity: wsAnim,
+                transform: [
+                  {
+                    translateY: wsAnim.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: [-14, 0],
+                    }),
+                  },
+                  {
+                    scale: wsAnim.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: [0.78, 1],
+                    }),
+                  },
+                ],
+              },
+            ]}
+          >
+            <GlassBlurView
+              blurTarget={blurTargetRef}
+              borderRadius={radius.lg}
+              overlayColor={colors.navBg}
+            >
+              <ScrollView style={{ maxHeight: 260 }} keyboardShouldPersistTaps="handled">
+                {wsOptions.map((opt, idx) => {
+                  const active = opt.value === selectedWorkspace;
+                  return (
+                    <Pressable
+                      key={opt.value}
+                      unstable_pressDelay={0}
+                      onPress={() => {
+                        setSelectedWorkspace(opt.value);
+                        setWsModalOpen(false);
+                      }}
+                      style={[
+                        styles.wsOption,
+                        { borderBottomColor: colors.divider },
+                        active && { backgroundColor: colors.primarySoft },
+                        idx === wsOptions.length - 1 && { borderBottomWidth: 0 },
+                      ]}
+                    >
+                      <Text
+                        style={{
+                          fontFamily: appFonts.semibold,
+                          fontSize: 13,
+                          fontWeight: '600',
+                          color: active ? colors.primary : colors.text,
+                        }}
+                      >
+                        {opt.label}
+                      </Text>
+                      {active ? <Check size={16} color={colors.primary} strokeWidth={2.8} /> : null}
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+            </GlassBlurView>
+          </Animated.View>
         </View>
       ) : null}
-    </SafeAreaView>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: neoColors.bg,
+  },
+  topBarOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 20,
   },
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 14,
+    paddingHorizontal: 16,
     paddingVertical: 10,
-    backgroundColor: neoColors.card,
-    borderBottomWidth: 2,
-    borderBottomColor: neoColors.black,
+    gap: 8,
   },
   brandRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 8,
     flex: 1,
+    minWidth: 0,
   },
   logoBox: {
     width: 36,
     height: 36,
-    borderRadius: 10,
-    backgroundColor: neoColors.yellow,
-    borderWidth: 2,
-    borderBottomWidth: 4,
-    borderRightWidth: 3,
-    borderColor: neoColors.black,
+    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
   },
   logoLetter: {
-    fontSize: 17,
-    fontWeight: '900',
-    color: neoColors.black,
+    fontFamily: appFonts.extrabold,
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#FFFFFF',
   },
-  brandTitle: {
-    fontSize: 15,
-    fontWeight: '900',
-    color: neoColors.black,
+  wsPillWrap: {
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    overflow: 'hidden',
+    flexShrink: 1,
   },
-  wsBtn: {
+  wsPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    marginTop: 1,
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
   },
   wsText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: neoColors.muted,
-    maxWidth: 140,
+    fontFamily: appFonts.semibold,
+    fontSize: 12,
+    fontWeight: '600',
   },
   topActions: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
   },
-  eyeBtn: {
-    ...neoBoxStyle,
+  monthChipWrap: {
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    overflow: 'hidden',
+  },
+  monthChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 11,
+    paddingVertical: 8,
+  },
+  monthChipText: {
+    fontFamily: appFonts.semibold,
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  iconCircleWrap: {
     width: 36,
     height: 36,
-    padding: 0,
+    borderRadius: 18,
+    borderWidth: 1,
+    overflow: 'hidden',
+  },
+  iconCircleBtn: {
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
   scrollContent: {
-    padding: 14,
-    paddingBottom: 28,
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    paddingBottom: 112,
   },
-  monthBanner: {
+  heroSection: {
+    paddingVertical: 12,
+    marginBottom: 8,
+  },
+  heroLabelRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
     alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: neoColors.amberSoft,
-    borderWidth: 2,
-    borderBottomWidth: 4,
-    borderRightWidth: 3,
-    borderColor: neoColors.black,
-    borderRadius: 12,
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    marginBottom: 14,
-    gap: 4,
+    gap: 8,
   },
-  monthBannerLabel: {
-    fontSize: 11,
+  heroLabel: {
+    fontFamily: appFonts.medium,
+    fontSize: 13,
+    fontWeight: '500',
+  },
+  heroAmount: {
+    fontFamily: appFonts.black,
+    fontSize: 34,
     fontWeight: '900',
-    color: neoColors.black,
+    letterSpacing: -0.8,
+    marginTop: 6,
   },
-  monthPill: {
-    backgroundColor: neoColors.yellow,
-    borderWidth: 1.5,
-    borderColor: neoColors.black,
-    borderRadius: 6,
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-  },
-  monthPillText: {
-    fontSize: 11,
-    fontWeight: '900',
-    color: neoColors.black,
-  },
-  kpiGrid: {
+  heroMetaRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
-  },
-  kpiCard: {
-    width: '48.4%',
-    padding: 12,
-  },
-  kpiTop: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
+    alignItems: 'center',
     gap: 6,
-    marginBottom: 6,
+    marginTop: 6,
   },
-  kpiLabel: {
+  heroDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  heroMeta: {
+    fontFamily: appFonts.medium,
+    fontSize: 12,
+    fontWeight: '500',
+  },
+  kpiRow: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  kpiHalfCard: {
     flex: 1,
-    fontSize: 10,
-    fontWeight: '900',
-    color: '#334155',
+    padding: 16,
   },
-  kpiIconBox: {
-    width: 28,
-    height: 28,
-    borderRadius: 8,
-    borderWidth: 1.5,
-    borderColor: neoColors.black,
+  circleIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     alignItems: 'center',
     justifyContent: 'center',
+    marginBottom: 14,
   },
   kpiValue: {
-    fontSize: 17,
-    fontWeight: '900',
-    color: neoColors.black,
+    fontFamily: appFonts.extrabold,
+    fontSize: 18,
+    fontWeight: '800',
+    letterSpacing: -0.3,
+  },
+  kpiLabel: {
+    fontFamily: appFonts.medium,
+    fontSize: 12,
+    fontWeight: '500',
+    marginTop: 3,
   },
   kpiSub: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: neoColors.muted,
-    marginTop: 6,
+    fontFamily: appFonts.regular,
+    fontSize: 11,
+    fontWeight: '400',
+    marginTop: 2,
   },
-  savingsRow: {
+  netRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: 6,
+    gap: 10,
+  },
+  netIconBox: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  netLabel: {
+    fontFamily: appFonts.medium,
+    fontSize: 11,
+    fontWeight: '500',
+  },
+  netValue: {
+    fontFamily: appFonts.extrabold,
+    fontSize: 17,
+    fontWeight: '800',
+    marginTop: 2,
   },
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingBottom: 10,
-    borderBottomWidth: 2,
-    borderBottomColor: neoColors.black,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
   },
   sectionTitle: {
-    fontSize: 13,
-    fontWeight: '900',
-    color: neoColors.black,
+    fontFamily: appFonts.bold,
+    fontSize: 15,
+    fontWeight: '700',
   },
   chartWrap: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-end',
-    height: 126,
+    height: 124,
     paddingTop: 14,
   },
   barGroup: {
@@ -656,103 +891,110 @@ const styles = StyleSheet.create({
   barsRow: {
     flexDirection: 'row',
     alignItems: 'flex-end',
-    gap: 3,
-    height: 92,
+    gap: 4,
+    height: 90,
   },
   bar: {
-    width: 10,
-    borderTopLeftRadius: 4,
-    borderTopRightRadius: 4,
-    borderWidth: 1.5,
-    borderColor: neoColors.black,
+    width: 9,
+    borderRadius: 5,
   },
   barLabel: {
-    fontSize: 9,
-    fontWeight: '800',
-    color: neoColors.black,
-    marginTop: 5,
+    fontFamily: appFonts.semibold,
+    fontSize: 10,
+    fontWeight: '600',
+    marginTop: 6,
   },
   healthKicker: {
+    fontFamily: appFonts.bold,
     fontSize: 10,
-    fontWeight: '900',
-    color: '#334155',
-    letterSpacing: 0.5,
+    fontWeight: '700',
+    letterSpacing: 0.8,
   },
   healthDot: {
-    width: 11,
-    height: 11,
-    borderRadius: 6,
-    borderWidth: 1.5,
-    borderColor: neoColors.black,
+    width: 10,
+    height: 10,
+    borderRadius: 5,
   },
   healthTitle: {
-    fontSize: 14,
-    fontWeight: '900',
-    color: neoColors.black,
+    fontFamily: appFonts.bold,
+    fontSize: 15,
+    fontWeight: '700',
   },
   healthDesc: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: '#334155',
-    marginTop: 4,
-    lineHeight: 16,
+    fontFamily: appFonts.regular,
+    fontSize: 12,
+    fontWeight: '400',
+    marginTop: 5,
+    lineHeight: 18,
   },
   healthStats: {
-    marginTop: 10,
-    paddingTop: 10,
-    borderTopWidth: 2,
-    borderTopColor: 'rgba(0,0,0,0.15)',
-    gap: 6,
+    marginTop: 12,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    gap: 7,
   },
   healthRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
   },
   healthKey: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#334155',
+    fontFamily: appFonts.medium,
+    fontSize: 12,
+    fontWeight: '500',
   },
   healthVal: {
-    fontSize: 11,
-    fontWeight: '900',
-    color: neoColors.black,
+    fontFamily: appFonts.bold,
+    fontSize: 12,
+    fontWeight: '700',
   },
   recentHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    padding: 14,
-    backgroundColor: neoColors.amberSoft,
-    borderBottomWidth: 2,
-    borderBottomColor: neoColors.black,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderBottomWidth: 1,
   },
   recentSub: {
+    fontFamily: appFonts.regular,
     fontSize: 11,
+    fontWeight: '400',
+    marginTop: 2,
+  },
+  seeAllText: {
+    fontFamily: appFonts.semibold,
+    fontSize: 12,
     fontWeight: '600',
-    color: neoColors.muted,
   },
   txRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 14,
-    paddingVertical: 11,
+    paddingHorizontal: 16,
+    paddingVertical: 13,
+    gap: 12,
+  },
+  txAvatar: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   txDesc: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: neoColors.black,
+    fontFamily: appFonts.semibold,
+    fontSize: 14,
+    fontWeight: '600',
   },
   txMeta: {
+    fontFamily: appFonts.regular,
     fontSize: 11,
-    fontWeight: '600',
-    color: neoColors.muted,
+    fontWeight: '400',
     marginTop: 2,
   },
   txAmt: {
-    fontSize: 13,
-    fontWeight: '900',
+    fontFamily: appFonts.bold,
+    fontSize: 14,
+    fontWeight: '700',
   },
   wsDropdownPortal: {
     position: 'absolute',
@@ -768,27 +1010,21 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: 'rgba(0,0,0,0.18)',
   },
   wsDropdownCard: {
-    marginHorizontal: 14,
+    marginHorizontal: 16,
     marginTop: 4,
     width: 240,
-    backgroundColor: neoColors.card,
-    borderRadius: 12,
-    borderWidth: 2,
-    borderBottomWidth: 5,
-    borderRightWidth: 4,
-    borderColor: neoColors.black,
+    borderRadius: radius.lg,
+    borderWidth: 1,
     overflow: 'hidden',
   },
   wsOption: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 14,
-    paddingVertical: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 13,
     borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0',
   },
 });

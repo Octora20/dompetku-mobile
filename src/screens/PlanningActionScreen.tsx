@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useAppData } from '../context/AppDataContext';
+import { useTheme } from '../context/ThemeContext';
 import { supabase } from '../lib/supabase';
 import { Obligation, ObligationPayment, SavingsGoal } from '../types/database';
 import {
@@ -19,8 +20,8 @@ import {
   getTodayDateStr,
   parseRawNumber,
 } from '../lib/formatters';
-import { neoColors } from '../theme/neo';
-import { NeoButton, NeoInput, NeoPickerField } from '../components/ui/NeoUI';
+import { appFonts, radius } from '../theme/glass';
+import { NeoButton, NeoCard, NeoInput, NeoPickerField } from '../components/ui/NeoUI';
 
 export type PlanningActionMode =
   | 'addObligation'
@@ -39,6 +40,8 @@ export const PlanningActionScreen: React.FC = () => {
   const goal: SavingsGoal | undefined = route.params?.goal;
 
   const { session, filteredAccounts, isBalanceHidden, refresh } = useAppData();
+  const { theme } = useTheme();
+  const { colors } = theme;
   const [saving, setSaving] = useState(false);
 
   // Add Obligation
@@ -397,14 +400,14 @@ export const PlanningActionScreen: React.FC = () => {
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      style={styles.container}
+      style={[styles.container, { backgroundColor: colors.bg }]}
     >
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.card}>
+        <NeoCard>
           {mode === 'addObligation' ? (
             <>
               <NeoInput label="Nama Tagihan / Utang" placeholder="Contoh: Cicilan HP / Utang Teman" value={oblName} onChangeText={setOblName} />
@@ -471,17 +474,26 @@ export const PlanningActionScreen: React.FC = () => {
 
           {mode === 'history' ? (
             histLoading ? (
-              <Text style={styles.emptyText}>Memuat riwayat...</Text>
+              <Text style={[styles.emptyText, { color: colors.textMuted }]}>Memuat riwayat...</Text>
             ) : histList.length === 0 ? (
-              <Text style={styles.emptyText}>Belum ada riwayat pembayaran.</Text>
+              <Text style={[styles.emptyText, { color: colors.textMuted }]}>
+                Belum ada riwayat pembayaran.
+              </Text>
             ) : (
               histList.map((h) => (
-                <View key={h.id} style={styles.histRow}>
+                <View
+                  key={h.id}
+                  style={[styles.histRow, { borderBottomColor: colors.divider }]}
+                >
                   <View>
-                    <Text style={{ fontSize: 12, fontWeight: '900', color: neoColors.black }}>{formatDate(h.payment_date)}</Text>
-                    <Text style={{ fontSize: 11, fontWeight: '600', color: neoColors.muted }}>{h.notes || 'Cicilan'}</Text>
+                    <Text style={{ fontSize: 12, fontWeight: '700', color: colors.text }}>
+                      {formatDate(h.payment_date)}
+                    </Text>
+                    <Text style={{ fontSize: 11, fontWeight: '500', color: colors.textMuted }}>
+                      {h.notes || 'Cicilan'}
+                    </Text>
                   </View>
-                  <Text style={{ fontSize: 13, fontWeight: '900', color: neoColors.emerald }}>
+                  <Text style={{ fontSize: 13, fontWeight: '800', color: colors.incomeText }}>
                     {formatRupiah(h.amount, isBalanceHidden)}
                   </Text>
                 </View>
@@ -521,14 +533,14 @@ export const PlanningActionScreen: React.FC = () => {
                   subtitle: formatRupiah(a.current_balance, isBalanceHidden),
                 }))}
               />
-              <Text style={{ fontSize: 11, fontWeight: '600', color: neoColors.muted, marginBottom: 12 }}>
+              <Text style={{ fontSize: 11, fontWeight: '500', color: colors.textMuted, marginBottom: 12 }}>
                 Mutasi tabungan dicatat sebagai Transfer agar tidak memengaruhi Total Pengeluaran/Pemasukan.
               </Text>
               <View style={styles.footerRow}>
                 <NeoButton title="Batal" variant="secondary" onPress={() => navigation.goBack()} style={{ flex: 1 }} />
                 <NeoButton
                   title={mode === 'goalDeposit' ? 'Simpan Setoran' : 'Tarik Dana'}
-                  variant="yellow"
+                  variant="primary"
                   onPress={mode === 'goalDeposit' ? handleDepositGoal : handleWithdrawGoal}
                   loading={saving}
                   style={{ flex: 1.4 }}
@@ -536,32 +548,28 @@ export const PlanningActionScreen: React.FC = () => {
               </View>
             </>
           ) : null}
-        </View>
+        </NeoCard>
       </ScrollView>
     </KeyboardAvoidingView>
   );
 };
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: neoColors.bg },
+  container: { flex: 1 },
   scrollContent: { padding: 16, paddingBottom: 36 },
-  card: {
-    backgroundColor: neoColors.card,
-    borderRadius: 16,
-    borderWidth: 2,
-    borderBottomWidth: 5,
-    borderRightWidth: 4,
-    borderColor: neoColors.black,
+  footerRow: { flexDirection: 'row', gap: 10, marginTop: 6 },
+  emptyText: {
+    fontFamily: appFonts.medium,
+    fontSize: 12,
+    fontWeight: '500',
+    textAlign: 'center',
     padding: 16,
   },
-  footerRow: { flexDirection: 'row', gap: 10, marginTop: 6 },
-  emptyText: { fontSize: 12, fontWeight: '700', color: neoColors.muted, textAlign: 'center', padding: 16 },
   histRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: 10,
+    paddingVertical: 11,
     borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0',
   },
 });

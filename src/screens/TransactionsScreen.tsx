@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -10,7 +10,7 @@ import {
   ScrollView,
   StyleSheet,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import {
   Search,
@@ -23,6 +23,7 @@ import {
   ChevronUp,
 } from 'lucide-react-native';
 import { useAppData } from '../context/AppDataContext';
+import { useTheme } from '../context/ThemeContext';
 import { AccountingEngine } from '../lib/accounting';
 import { Transaction } from '../types/database';
 import {
@@ -31,8 +32,18 @@ import {
   getCurrentMonthKey,
   getTodayDateStr,
 } from '../lib/formatters';
-import { neoColors, neoBoxStyle } from '../theme/neo';
-import { NeoBadge, NeoButton, NeoCard, NeoInput, NeoPickerField } from '../components/ui/NeoUI';
+import { appFonts, radius } from '../theme/glass';
+import {
+  BlurTargetView,
+  GlassBackdrop,
+  GlassBlurView,
+  NeoBadge,
+  NeoButton,
+  NeoCard,
+  NeoInput,
+  NeoPickerField,
+  ProgressiveEdgeBlur,
+} from '../components/ui/NeoUI';
 import { getCategoryIconComponent } from '../lib/categoryIcons';
 
 export const TransactionsScreen: React.FC = () => {
@@ -46,6 +57,15 @@ export const TransactionsScreen: React.FC = () => {
     refresh,
     refreshing,
   } = useAppData();
+  const { theme, getBlurTarget, registerBlurTarget } = useTheme();
+  const { colors } = theme;
+  const insets = useSafeAreaInsets();
+  const setBlurRef = useCallback(
+    (node: React.ComponentRef<typeof View> | null) => registerBlurTarget('Transaksi', node),
+    [registerBlurTarget]
+  );
+  const blurTargetRef = getBlurTarget('Transaksi');
+  const topHeaderHeight = insets.top + 66;
 
   const [searchTerm, setSearchTerm] = useState('');
   const [isFilterOpen, setIsFilterOpen] = useState(false);
@@ -153,181 +173,222 @@ export const TransactionsScreen: React.FC = () => {
     );
   }
 
-  return (
-    <SafeAreaView style={styles.safeArea} edges={['top']}>
-      {/* Header */}
-      <View style={styles.headerBar}>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.headerTitle}>Manajemen Transaksi</Text>
-          <Text style={styles.headerSub}>Riwayat mutasi kas masuk & keluar</Text>
-        </View>
-        <NeoButton
-          title="Tambah"
-          variant="primary"
-          compact
-          icon={<Plus size={14} color="#FFF" strokeWidth={3} />}
-          onPress={openQuickTx}
-        />
-      </View>
+  const searchToolbar = (
+    <View style={styles.toolbarWrap}>
+      <NeoCard style={{ padding: 12 }}>
+        <View style={styles.searchRow}>
+          <View
+            style={[
+              styles.searchInputWrap,
+              {
+                backgroundColor: colors.surfaceSubtle,
+                borderColor: colors.border,
+              },
+            ]}
+          >
+            <Search size={15} color={colors.textSecondary} strokeWidth={2.2} />
+            <TextInput
+              value={searchTerm}
+              onChangeText={setSearchTerm}
+              placeholder="Cari transaksi..."
+              placeholderTextColor={colors.placeholder}
+              style={[styles.searchInput, { color: colors.text }]}
+            />
+            {searchTerm ? (
+              <TouchableOpacity onPress={() => setSearchTerm('')}>
+                <X size={14} color={colors.textMuted} strokeWidth={2.2} />
+              </TouchableOpacity>
+            ) : null}
+          </View>
 
-      {/* Search + Collapsible Filter */}
-      <View style={styles.toolbarWrap}>
-        <NeoCard style={{ padding: 12 }}>
-          <View style={styles.searchRow}>
-            <View style={styles.searchInputWrap}>
-              <Search size={15} color={neoColors.black} strokeWidth={2.5} />
-              <TextInput
-                value={searchTerm}
-                onChangeText={setSearchTerm}
-                placeholder="Cari transaksi..."
-                placeholderTextColor="#94A3B8"
-                style={styles.searchInput}
-              />
-              {searchTerm ? (
-                <TouchableOpacity onPress={() => setSearchTerm('')}>
-                  <X size={14} color={neoColors.muted} strokeWidth={2.5} />
-                </TouchableOpacity>
-              ) : null}
-            </View>
-
-            <TouchableOpacity
-              onPress={() => setIsFilterOpen((p) => !p)}
+          <TouchableOpacity
+            onPress={() => setIsFilterOpen((p) => !p)}
+            style={[
+              styles.filterToggleBtn,
+              {
+                backgroundColor:
+                  isFilterOpen || activeFilterCount > 0
+                    ? colors.primarySoft
+                    : colors.surfaceSubtle,
+                borderColor:
+                  isFilterOpen || activeFilterCount > 0 ? colors.primary : colors.border,
+              },
+            ]}
+          >
+            <SlidersHorizontal
+              size={14}
+              color={isFilterOpen || activeFilterCount > 0 ? colors.primary : colors.text}
+              strokeWidth={2.2}
+            />
+            <Text
               style={[
-                styles.filterToggleBtn,
-                (isFilterOpen || activeFilterCount > 0) && { backgroundColor: neoColors.yellow },
+                styles.filterToggleText,
+                { color: isFilterOpen || activeFilterCount > 0 ? colors.primary : colors.text },
               ]}
             >
-              <SlidersHorizontal size={14} color={neoColors.black} strokeWidth={2.5} />
-              <Text style={styles.filterToggleText}>Filter</Text>
-              {activeFilterCount > 0 ? (
-                <View style={styles.countCircle}>
-                  <Text style={styles.countCircleText}>{activeFilterCount}</Text>
-                </View>
-              ) : null}
-              {isFilterOpen ? (
-                <ChevronUp size={13} color={neoColors.black} strokeWidth={3} />
-              ) : (
-                <ChevronDown size={13} color={neoColors.black} strokeWidth={3} />
-              )}
-            </TouchableOpacity>
-          </View>
-
-          {isFilterOpen ? (
-            <View style={styles.filterBody}>
-              <NeoPickerField
-                label="Jenis Transaksi"
-                value={typeFilter}
-                onSelect={setTypeFilter}
-                options={[
-                  { value: 'all', label: 'Semua Jenis' },
-                  { value: 'income', label: 'Pemasukan (Masuk)' },
-                  { value: 'expense', label: 'Pengeluaran (Keluar)' },
-                  { value: 'transfer', label: 'Transfer Antar Rekening' },
-                  { value: 'adjustment', label: 'Penyesuaian Saldo (Rekonsiliasi)' },
-                ]}
-              />
-
-              <NeoPickerField
-                label="Sumber Rekening"
-                value={accountFilter}
-                onSelect={setAccountFilter}
-                searchable
-                options={[
-                  { value: 'all', label: 'Semua Rekening' },
-                  ...filteredAccounts.map((a) => ({
-                    value: a.id,
-                    label: a.name,
-                    subtitle: formatRupiah(a.current_balance, isBalanceHidden),
-                  })),
-                ]}
-              />
-
-              <View style={styles.dateRow}>
-                <NeoInput
-                  label="Dari Tanggal"
-                  placeholder="YYYY-MM-DD"
-                  value={startDate}
-                  onChangeText={(v) => {
-                    setStartDate(v);
-                    setActivePreset('all');
-                  }}
-                  containerStyle={{ flex: 1, marginBottom: 8 }}
-                />
-                <NeoInput
-                  label="Sampai Tanggal"
-                  placeholder="YYYY-MM-DD"
-                  value={endDate}
-                  onChangeText={(v) => {
-                    setEndDate(v);
-                    setActivePreset('all');
-                  }}
-                  containerStyle={{ flex: 1, marginBottom: 8 }}
-                />
+              Filter
+            </Text>
+            {activeFilterCount > 0 ? (
+              <View style={[styles.countCircle, { backgroundColor: colors.primary }]}>
+                <Text style={styles.countCircleText}>{activeFilterCount}</Text>
               </View>
+            ) : null}
+            {isFilterOpen ? (
+              <ChevronUp size={13} color={colors.primary} strokeWidth={2.5} />
+            ) : (
+              <ChevronDown size={13} color={colors.textSecondary} strokeWidth={2.5} />
+            )}
+          </TouchableOpacity>
+        </View>
 
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 4 }}>
-                <View style={{ flexDirection: 'row', gap: 6 }}>
-                  {(
-                    [
-                      { key: 'all', label: 'Semua' },
-                      { key: 'today', label: 'Hari Ini' },
-                      { key: 'this_month', label: 'Bulan Ini' },
-                      { key: 'last_month', label: 'Bulan Lalu' },
-                    ] as const
-                  ).map((p) => {
-                    const active = activePreset === p.key;
-                    return (
-                      <TouchableOpacity
-                        key={p.key}
-                        onPress={() => applyPreset(p.key)}
+        {isFilterOpen ? (
+          <View style={[styles.filterBody, { borderTopColor: colors.divider }]}>
+            <NeoPickerField
+              label="Jenis Transaksi"
+              value={typeFilter}
+              onSelect={setTypeFilter}
+              options={[
+                { value: 'all', label: 'Semua Jenis' },
+                { value: 'income', label: 'Pemasukan (Masuk)' },
+                { value: 'expense', label: 'Pengeluaran (Keluar)' },
+                { value: 'transfer', label: 'Transfer Antar Rekening' },
+                { value: 'adjustment', label: 'Penyesuaian Saldo (Rekonsiliasi)' },
+              ]}
+            />
+
+            <NeoPickerField
+              label="Sumber Rekening"
+              value={accountFilter}
+              onSelect={setAccountFilter}
+              searchable
+              options={[
+                { value: 'all', label: 'Semua Rekening' },
+                ...filteredAccounts.map((a) => ({
+                  value: a.id,
+                  label: a.name,
+                  subtitle: formatRupiah(a.current_balance, isBalanceHidden),
+                })),
+              ]}
+            />
+
+            <View style={styles.dateRow}>
+              <NeoInput
+                label="Dari Tanggal"
+                placeholder="YYYY-MM-DD"
+                value={startDate}
+                onChangeText={(v) => {
+                  setStartDate(v);
+                  setActivePreset('all');
+                }}
+                containerStyle={{ flex: 1, marginBottom: 8 }}
+              />
+              <NeoInput
+                label="Sampai Tanggal"
+                placeholder="YYYY-MM-DD"
+                value={endDate}
+                onChangeText={(v) => {
+                  setEndDate(v);
+                  setActivePreset('all');
+                }}
+                containerStyle={{ flex: 1, marginBottom: 8 }}
+              />
+            </View>
+
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 4 }}>
+              <View style={{ flexDirection: 'row', gap: 6 }}>
+                {(
+                  [
+                    { key: 'all', label: 'Semua' },
+                    { key: 'today', label: 'Hari Ini' },
+                    { key: 'this_month', label: 'Bulan Ini' },
+                    { key: 'last_month', label: 'Bulan Lalu' },
+                  ] as const
+                ).map((p) => {
+                  const active = activePreset === p.key;
+                  return (
+                    <TouchableOpacity
+                      key={p.key}
+                      onPress={() => applyPreset(p.key)}
+                      style={[
+                        styles.presetPill,
+                        {
+                          backgroundColor: active ? colors.primarySoft : colors.surfaceSubtle,
+                          borderColor: active ? colors.primary : colors.border,
+                        },
+                      ]}
+                    >
+                      <Text
                         style={[
-                          styles.presetPill,
-                          active && { backgroundColor: neoColors.yellow },
+                          styles.presetText,
+                          { color: active ? colors.primary : colors.textSecondary },
                         ]}
                       >
-                        <Text style={styles.presetText}>{p.label}</Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
-              </ScrollView>
-            </View>
-          ) : null}
-
-          {/* Summary Strip */}
-          <View style={styles.summaryStrip}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-              <Text style={styles.summaryMeta}>Menampilkan</Text>
-              <View style={styles.countBadge}>
-                <Text style={styles.countBadgeText}>{filtered.length}</Text>
+                        {p.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
               </View>
-              <Text style={styles.summaryMeta}>transaksi</Text>
-            </View>
-            <View style={{ flexDirection: 'row', gap: 6 }}>
-              <NeoBadge
-                label={`+${formatRupiah(totalIncome, isBalanceHidden)}`}
-                bg={neoColors.emeraldBg}
-                color="#065F46"
-              />
-              <NeoBadge
-                label={`-${formatRupiah(totalExpense, isBalanceHidden)}`}
-                bg={neoColors.roseBg}
-                color="#881337"
-              />
-            </View>
+            </ScrollView>
           </View>
-        </NeoCard>
-      </View>
+        ) : null}
 
+        {/* Summary Strip */}
+        <View style={[styles.summaryStrip, { borderTopColor: colors.divider }]}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Text style={[styles.summaryMeta, { color: colors.textMuted }]}>Menampilkan</Text>
+            <View style={[styles.countBadge, { backgroundColor: colors.primarySoft }]}>
+              <Text style={[styles.countBadgeText, { color: colors.primary }]}>
+                {filtered.length}
+              </Text>
+            </View>
+            <Text style={[styles.summaryMeta, { color: colors.textMuted }]}>transaksi</Text>
+          </View>
+          <View style={{ flexDirection: 'row', gap: 6 }}>
+            <NeoBadge
+              label={`+${formatRupiah(totalIncome, isBalanceHidden)}`}
+              bg={colors.incomeSoft}
+              color={colors.incomeText}
+            />
+            <NeoBadge
+              label={`-${formatRupiah(totalExpense, isBalanceHidden)}`}
+              bg={colors.expenseSoft}
+              color={colors.expenseText}
+            />
+          </View>
+        </View>
+      </NeoCard>
+    </View>
+  );
+
+  return (
+    <View style={[styles.safeArea, { backgroundColor: colors.bg }]}>
       {/* Transactions List */}
-      <FlatList
-        data={filtered}
-        keyExtractor={(item) => item.id}
-        contentContainerStyle={{ paddingHorizontal: 14, paddingBottom: 28, gap: 10 }}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}
+      <BlurTargetView ref={setBlurRef} style={{ flex: 1 }}>
+        <View style={{ flex: 1, backgroundColor: colors.bg }}>
+          <GlassBackdrop />
+          <FlatList
+          data={filtered}
+          keyExtractor={(item) => item.id}
+          ListHeaderComponent={searchToolbar}
+          contentContainerStyle={{
+            paddingHorizontal: 16,
+            paddingTop: topHeaderHeight + 18,
+            paddingBottom: 112,
+            gap: 10,
+          }}
+          showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={refresh}
+              tintColor={colors.primary}
+              progressViewOffset={topHeaderHeight}
+            />
+          }
         ListEmptyComponent={
           <NeoCard style={{ padding: 28, alignItems: 'center' }}>
-            <Text style={{ fontSize: 13, fontWeight: '800', color: neoColors.muted }}>
+            <Text style={{ fontSize: 13, fontWeight: '600', color: colors.textMuted }}>
               Tidak ada transaksi yang sesuai filter.
             </Text>
           </NeoCard>
@@ -342,12 +403,12 @@ export const TransactionsScreen: React.FC = () => {
             isAdjustment && (tx.tags?.includes('defisit') || tx.description?.includes('(-'));
 
           const amtColor = isIncome
-            ? '#047857'
+            ? colors.incomeText
             : isTransfer
-            ? '#4338CA'
+            ? colors.primary
             : isAdjustment
-            ? neoColors.amberText
-            : '#BE123C';
+            ? colors.warningText
+            : colors.expenseText;
           const sign = isIncome
             ? '+'
             : isTransfer
@@ -361,32 +422,56 @@ export const TransactionsScreen: React.FC = () => {
             : '-';
 
           return (
-            <NeoCard style={{ padding: 13 }}>
+            <NeoCard style={{ padding: 14 }}>
               <View style={styles.cardTopRow}>
-                <View style={styles.datePill}>
-                  <Text style={styles.datePillText}>{formatDate(tx.date)}</Text>
+                <View
+                  style={[
+                    styles.datePill,
+                    {
+                      backgroundColor: colors.surfaceSubtle,
+                      borderColor: colors.border,
+                    },
+                  ]}
+                >
+                  <Text style={[styles.datePillText, { color: colors.textSecondary }]}>
+                    {formatDate(tx.date)}
+                  </Text>
                 </View>
                 <View style={{ flexDirection: 'row', gap: 6 }}>
                   <TouchableOpacity
                     onPress={() => handleOpenEdit(tx)}
-                    style={styles.iconActionBtn}
+                    style={[
+                      styles.iconActionBtn,
+                      {
+                        backgroundColor: colors.surfaceSubtle,
+                        borderColor: colors.border,
+                      },
+                    ]}
                   >
-                    <Edit3 size={13} color={neoColors.black} strokeWidth={2.5} />
+                    <Edit3 size={13} color={colors.text} strokeWidth={2.2} />
                   </TouchableOpacity>
                   <TouchableOpacity
                     onPress={() => handleDelete(tx.id)}
-                    style={[styles.iconActionBtn, { backgroundColor: neoColors.roseBg }]}
+                    style={[
+                      styles.iconActionBtn,
+                      {
+                        backgroundColor: colors.dangerSoft,
+                        borderColor: colors.danger,
+                      },
+                    ]}
                   >
-                    <Trash2 size={13} color="#881337" strokeWidth={2.5} />
+                    <Trash2 size={13} color={colors.dangerText} strokeWidth={2.2} />
                   </TouchableOpacity>
                 </View>
               </View>
 
               <View style={styles.cardMidRow}>
                 <View style={{ flex: 1, paddingRight: 8 }}>
-                  <Text style={styles.txTitle}>{tx.description}</Text>
+                  <Text style={[styles.txTitle, { color: colors.text }]}>{tx.description}</Text>
                   {tx.merchant_recipient ? (
-                    <Text style={styles.txMerchant}>{tx.merchant_recipient}</Text>
+                    <Text style={[styles.txMerchant, { color: colors.textMuted }]}>
+                      {tx.merchant_recipient}
+                    </Text>
                   ) : null}
                 </View>
                 <Text style={[styles.txAmount, { color: amtColor }]}>
@@ -398,12 +483,13 @@ export const TransactionsScreen: React.FC = () => {
               <View style={styles.cardBottomRow}>
                 <NeoBadge
                   label={isAdjustment ? 'Penyesuaian Saldo' : tx.category?.name || 'Umum'}
-                  bg={isAdjustment ? neoColors.amberBg : '#F1F5F9'}
+                  bg={isAdjustment ? colors.warningSoft : colors.surfaceSubtle}
+                  color={isAdjustment ? colors.warningText : colors.textSecondary}
                   icon={
                     isAdjustment ? (
-                      <SlidersHorizontal size={11} color={neoColors.black} strokeWidth={2.5} />
+                      <SlidersHorizontal size={11} color={colors.warningText} strokeWidth={2.2} />
                     ) : (
-                      getCategoryIconComponent(tx.category?.icon, 11)
+                      getCategoryIconComponent(tx.category?.icon, 11, colors.textSecondary)
                     )
                   }
                 />
@@ -415,77 +501,143 @@ export const TransactionsScreen: React.FC = () => {
                         }`
                       : tx.source_account?.name || '-'
                   }
-                  bg={neoColors.amberSoft}
+                  bg={colors.surfaceSubtle}
+                  color={colors.textSecondary}
                 />
               </View>
             </NeoCard>
           );
         }}
       />
-    </SafeAreaView>
+        </View>
+      </BlurTargetView>
+
+      {/* Floating Top Header with Gradient Fade */}
+      <View
+        pointerEvents="box-none"
+        style={[styles.topBarOverlay, { paddingTop: insets.top }]}
+      >
+        <ProgressiveEdgeBlur
+          position="top"
+          height={topHeaderHeight + 68}
+          blurTarget={blurTargetRef}
+        />
+        <View style={styles.headerBar}>
+          <View
+            style={[
+              styles.headerBubbleWrap,
+              {
+                borderColor: colors.navBorder,
+                ...theme.cardShadow,
+              },
+            ]}
+          >
+            <GlassBlurView
+              blurTarget={blurTargetRef}
+              borderRadius={radius.pill}
+              overlayColor={colors.navBg}
+              style={styles.headerBubble}
+            >
+              <View style={{ flex: 1, paddingRight: 10 }}>
+                <Text style={[styles.headerTitle, { color: colors.text }]} numberOfLines={1}>
+                  Manajemen Transaksi
+                </Text>
+                <Text style={[styles.headerSub, { color: colors.textSecondary }]} numberOfLines={1}>
+                  Riwayat mutasi kas masuk & keluar
+                </Text>
+              </View>
+              <NeoButton
+                title="Tambah"
+                variant="primary"
+                compact
+                icon={<Plus size={14} color="#FFF" strokeWidth={2.6} />}
+                onPress={openQuickTx}
+              />
+            </GlassBlurView>
+          </View>
+        </View>
+      </View>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: neoColors.bg },
+  safeArea: { flex: 1 },
+  topBarOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 20,
+  },
   headerBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    backgroundColor: neoColors.card,
-    borderBottomWidth: 2,
-    borderBottomColor: neoColors.black,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    gap: 10,
   },
-  headerTitle: { fontSize: 17, fontWeight: '900', color: neoColors.black },
-  headerSub: { fontSize: 11, fontWeight: '600', color: neoColors.muted },
-  toolbarWrap: { padding: 14, paddingBottom: 10 },
-  searchRow: { flexDirection: 'row', gap: 8, alignItems: 'center' },
-  searchInputWrap: {
-    ...neoBoxStyle,
+  headerBubbleWrap: {
     flex: 1,
-    height: 40,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    overflow: 'hidden',
+  },
+  headerBubble: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 10,
+    justifyContent: 'space-between',
+    paddingLeft: 16,
+    paddingRight: 10,
+    paddingVertical: 8,
+  },
+  headerTitle: { fontFamily: appFonts.extrabold, fontSize: 16, fontWeight: '800' },
+  headerSub: { fontFamily: appFonts.medium, fontSize: 11, fontWeight: '500', marginTop: 1 },
+  toolbarWrap: { paddingBottom: 4 },
+  searchRow: { flexDirection: 'row', gap: 8, alignItems: 'center' },
+  searchInputWrap: {
+    flex: 1,
+    height: 42,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
     gap: 8,
   },
-  searchInput: { flex: 1, fontSize: 13, fontWeight: '700', color: neoColors.black },
+  searchInput: { flex: 1, fontFamily: appFonts.medium, fontSize: 13, fontWeight: '500' },
   filterToggleBtn: {
-    ...neoBoxStyle,
-    height: 40,
+    height: 42,
+    borderRadius: radius.md,
+    borderWidth: 1,
     paddingHorizontal: 12,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 6,
   },
-  filterToggleText: { fontSize: 12, fontWeight: '900', color: neoColors.black },
+  filterToggleText: { fontFamily: appFonts.semibold, fontSize: 12, fontWeight: '600' },
   countCircle: {
-    width: 17,
-    height: 17,
+    width: 18,
+    height: 18,
     borderRadius: 9,
-    backgroundColor: neoColors.black,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  countCircleText: { fontSize: 10, fontWeight: '900', color: '#FFF' },
+  countCircleText: { fontSize: 10, fontWeight: '700', color: '#FFF' },
   filterBody: {
     marginTop: 12,
     paddingTop: 12,
-    borderTopWidth: 2,
-    borderTopColor: 'rgba(0,0,0,0.12)',
+    borderTopWidth: 1,
   },
   dateRow: { flexDirection: 'row', gap: 8 },
   presetPill: {
     paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
-    borderWidth: 1.5,
-    borderColor: neoColors.black,
-    backgroundColor: neoColors.card,
+    paddingVertical: 7,
+    borderRadius: radius.pill,
+    borderWidth: 1,
   },
-  presetText: { fontSize: 11, fontWeight: '800', color: neoColors.black },
+  presetText: { fontFamily: appFonts.semibold, fontSize: 11, fontWeight: '600' },
   summaryStrip: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -493,83 +645,42 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginTop: 12,
     paddingTop: 10,
-    borderTopWidth: 2,
-    borderTopColor: 'rgba(0,0,0,0.1)',
+    borderTopWidth: 1,
     gap: 8,
   },
-  summaryMeta: { fontSize: 11, fontWeight: '700', color: neoColors.muted },
+  summaryMeta: { fontFamily: appFonts.medium, fontSize: 11, fontWeight: '500' },
   countBadge: {
-    backgroundColor: neoColors.yellow,
-    borderWidth: 1.5,
-    borderColor: neoColors.black,
     borderRadius: 6,
-    paddingHorizontal: 6,
-    paddingVertical: 1,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
   },
-  countBadgeText: { fontSize: 11, fontWeight: '900', color: neoColors.black },
+  countBadgeText: { fontFamily: appFonts.bold, fontSize: 11, fontWeight: '700' },
   cardTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 8,
+    marginBottom: 10,
   },
   datePill: {
-    backgroundColor: neoColors.yellowSoft,
-    borderWidth: 1.5,
-    borderColor: neoColors.black,
-    borderRadius: 6,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
+    borderWidth: 1,
+    borderRadius: radius.pill,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
   },
-  datePillText: { fontSize: 11, fontWeight: '900', color: neoColors.black },
+  datePillText: { fontFamily: appFonts.semibold, fontSize: 11, fontWeight: '600' },
   iconActionBtn: {
-    padding: 6,
-    borderRadius: 8,
-    borderWidth: 1.5,
-    borderColor: neoColors.black,
-    backgroundColor: neoColors.card,
+    padding: 7,
+    borderRadius: 10,
+    borderWidth: 1,
   },
   cardMidRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     justifyContent: 'space-between',
-    marginBottom: 8,
+    marginBottom: 10,
   },
-  txTitle: { fontSize: 14, fontWeight: '900', color: neoColors.black },
-  txMerchant: { fontSize: 11, fontWeight: '600', color: neoColors.muted, marginTop: 2 },
-  txAmount: { fontSize: 15, fontWeight: '900' },
+  txTitle: { fontFamily: appFonts.bold, fontSize: 14, fontWeight: '700' },
+  txMerchant: { fontFamily: appFonts.regular, fontSize: 11, fontWeight: '400', marginTop: 2 },
+  txAmount: { fontFamily: appFonts.extrabold, fontSize: 15, fontWeight: '800' },
   cardBottomRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.68)',
-    justifyContent: 'center',
-    padding: 16,
-  },
-  editDialog: {
-    backgroundColor: neoColors.card,
-    borderRadius: 16,
-    borderWidth: 3,
-    borderBottomWidth: 7,
-    borderRightWidth: 6,
-    borderColor: neoColors.black,
-    overflow: 'hidden',
-    maxHeight: '88%',
-  },
-  editHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: 14,
-    backgroundColor: neoColors.amberSoft,
-    borderBottomWidth: 2,
-    borderBottomColor: neoColors.black,
-  },
-  editTitle: { fontSize: 14, fontWeight: '900', textTransform: 'uppercase', color: neoColors.black },
-  closeBtn: {
-    padding: 5,
-    borderRadius: 8,
-    borderWidth: 2,
-    borderColor: neoColors.black,
-    backgroundColor: neoColors.card,
-  },
 });

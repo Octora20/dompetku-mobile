@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useCallback } from 'react';
 import {
   View,
   Text,
@@ -8,7 +8,7 @@ import {
   Alert,
   StyleSheet,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import {
   Building2,
@@ -21,11 +21,20 @@ import {
   CheckCircle2,
 } from 'lucide-react-native';
 import { useAppData } from '../context/AppDataContext';
+import { useTheme } from '../context/ThemeContext';
 import { supabase } from '../lib/supabase';
 import { Account } from '../types/database';
 import { formatRupiah } from '../lib/formatters';
-import { neoColors, neoBoxStyle } from '../theme/neo';
-import { NeoBadge, NeoButton, NeoCard } from '../components/ui/NeoUI';
+import { appFonts, radius } from '../theme/glass';
+import {
+  BlurTargetView,
+  GlassBackdrop,
+  GlassBlurView,
+  NeoBadge,
+  NeoButton,
+  NeoCard,
+  ProgressiveEdgeBlur,
+} from '../components/ui/NeoUI';
 
 export const AccountsScreen: React.FC = () => {
   const navigation = useNavigation<any>();
@@ -36,6 +45,15 @@ export const AccountsScreen: React.FC = () => {
     refresh,
     refreshing,
   } = useAppData();
+  const { theme, getBlurTarget, registerBlurTarget } = useTheme();
+  const { colors } = theme;
+  const insets = useSafeAreaInsets();
+  const setBlurRef = useCallback(
+    (node: React.ComponentRef<typeof View> | null) => registerBlurTarget('Rekening', node),
+    [registerBlurTarget]
+  );
+  const blurTargetRef = getBlurTarget('Rekening');
+  const topHeaderHeight = insets.top + 66;
 
   const totalBalance = filteredAccounts.reduce(
     (s, a) => s + Number(a.current_balance || 0),
@@ -79,49 +97,57 @@ export const AccountsScreen: React.FC = () => {
   }
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top']}>
-      <View style={styles.headerBar}>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.headerTitle}>Rekening & Dompet</Text>
-          <Text style={styles.headerSub}>
-            Total Saldo Aktif:{' '}
-            <Text style={{ fontWeight: '900', color: neoColors.emerald }}>
-              {formatRupiah(totalBalance, isBalanceHidden)}
-            </Text>
-          </Text>
-        </View>
-        <NeoButton
-          title="Tambah"
-          variant="yellow"
-          compact
-          icon={<Plus size={14} color={neoColors.black} strokeWidth={3} />}
-          onPress={openCreateAccount}
-        />
-      </View>
-
-      <ScrollView
-        contentContainerStyle={{ padding: 14, paddingBottom: 28, gap: 12 }}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}
+    <View style={[styles.safeArea, { backgroundColor: colors.bg }]}>
+      <BlurTargetView ref={setBlurRef} style={{ flex: 1 }}>
+        <View style={{ flex: 1, backgroundColor: colors.bg }}>
+          <GlassBackdrop />
+          <ScrollView
+        contentContainerStyle={{
+          padding: 16,
+          paddingTop: topHeaderHeight + 18,
+          paddingBottom: 112,
+          gap: 12,
+        }}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={refresh}
+            tintColor={colors.primary}
+            progressViewOffset={topHeaderHeight}
+          />
+        }
       >
         {filteredAccounts.map((acc) => {
           const isBank = acc.type === 'bank';
           const isEwallet = acc.type === 'ewallet';
+          const iconBg = isBank
+            ? colors.primarySoft
+            : isEwallet
+            ? colors.purpleSoft
+            : colors.incomeSoft;
+          const iconFg = isBank
+            ? colors.primary
+            : isEwallet
+            ? colors.purple
+            : colors.income;
+
           return (
             <NeoCard key={acc.id}>
               <View style={styles.accHeader}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
-                  <View style={styles.accIconBox}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
+                  <View style={[styles.accIconBox, { backgroundColor: iconBg }]}>
                     {isBank ? (
-                      <Building2 size={18} color={neoColors.black} strokeWidth={2.5} />
+                      <Building2 size={18} color={iconFg} strokeWidth={2.2} />
                     ) : isEwallet ? (
-                      <CreditCard size={18} color={neoColors.black} strokeWidth={2.5} />
+                      <CreditCard size={18} color={iconFg} strokeWidth={2.2} />
                     ) : (
-                      <Wallet size={18} color={neoColors.black} strokeWidth={2.5} />
+                      <Wallet size={18} color={iconFg} strokeWidth={2.2} />
                     )}
                   </View>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.accName}>{acc.name}</Text>
-                    <Text style={styles.accBank}>
+                    <Text style={[styles.accName, { color: colors.text }]}>{acc.name}</Text>
+                    <Text style={[styles.accBank, { color: colors.textMuted }]}>
                       {acc.bank_name}
                       {acc.account_number ? ` • ${acc.account_number}` : ''}
                     </Text>
@@ -131,227 +157,207 @@ export const AccountsScreen: React.FC = () => {
                 <View style={{ flexDirection: 'row', gap: 6 }}>
                   <TouchableOpacity
                     onPress={() => openEditAccount(acc)}
-                    style={styles.iconBtn}
+                    style={[
+                      styles.iconBtn,
+                      {
+                        backgroundColor: colors.surfaceSubtle,
+                        borderColor: colors.border,
+                      },
+                    ]}
                   >
-                    <Edit3 size={13} color={neoColors.black} strokeWidth={2.5} />
+                    <Edit3 size={13} color={colors.text} strokeWidth={2.2} />
                   </TouchableOpacity>
                   <TouchableOpacity
                     onPress={() => handleArchiveAccount(acc)}
-                    style={[styles.iconBtn, { backgroundColor: neoColors.roseBg }]}
+                    style={[
+                      styles.iconBtn,
+                      {
+                        backgroundColor: colors.dangerSoft,
+                        borderColor: colors.danger,
+                      },
+                    ]}
                   >
-                    <Trash2 size={13} color="#881337" strokeWidth={2.5} />
+                    <Trash2 size={13} color={colors.dangerText} strokeWidth={2.2} />
                   </TouchableOpacity>
                 </View>
               </View>
 
-              <View style={styles.balanceSection}>
-                <Text style={styles.balanceLabel}>SALDO TERCATAT</Text>
-                <Text style={styles.balanceVal}>
+              <View style={[styles.balanceSection, { borderTopColor: colors.divider }]}>
+                <Text style={[styles.balanceLabel, { color: colors.textMuted }]}>
+                  SALDO TERCATAT
+                </Text>
+                <Text style={[styles.balanceVal, { color: colors.text }]}>
                   {formatRupiah(acc.current_balance, isBalanceHidden)}
                 </Text>
               </View>
 
-              <View style={styles.accFooter}>
+              <View style={[styles.accFooter, { borderTopColor: colors.divider }]}>
                 <TouchableOpacity
                   onPress={() => openReconcile(acc)}
-                  style={styles.reconcileBtn}
+                  style={[
+                    styles.reconcileBtn,
+                    {
+                      backgroundColor: colors.surfaceSubtle,
+                      borderColor: colors.border,
+                    },
+                  ]}
                 >
-                  <SlidersHorizontal size={12} color={neoColors.black} strokeWidth={2.5} />
-                  <Text style={styles.reconcileBtnText}>Rekonsiliasi Saldo</Text>
+                  <SlidersHorizontal size={12} color={colors.text} strokeWidth={2.2} />
+                  <Text style={[styles.reconcileBtnText, { color: colors.text }]}>
+                    Rekonsiliasi Saldo
+                  </Text>
                 </TouchableOpacity>
                 <NeoBadge
                   label="Aktif"
-                  bg={neoColors.emeraldBg}
-                  color="#065F46"
-                  icon={<CheckCircle2 size={11} color="#065F46" strokeWidth={3} />}
+                  bg={colors.incomeSoft}
+                  color={colors.incomeText}
+                  icon={<CheckCircle2 size={11} color={colors.incomeText} strokeWidth={2.5} />}
                 />
               </View>
             </NeoCard>
           );
         })}
-      </ScrollView>
-    </SafeAreaView>
+          </ScrollView>
+        </View>
+      </BlurTargetView>
+
+      <View
+        pointerEvents="box-none"
+        style={[styles.topBarOverlay, { paddingTop: insets.top }]}
+      >
+        <ProgressiveEdgeBlur
+          position="top"
+          height={topHeaderHeight + 68}
+          blurTarget={blurTargetRef}
+        />
+        <View style={styles.headerBar}>
+          <View
+            style={[
+              styles.headerBubbleWrap,
+              {
+                borderColor: colors.navBorder,
+                ...theme.cardShadow,
+              },
+            ]}
+          >
+            <GlassBlurView
+              blurTarget={blurTargetRef}
+              borderRadius={radius.pill}
+              overlayColor={colors.navBg}
+              style={styles.headerBubble}
+            >
+              <View style={{ flex: 1, paddingRight: 10 }}>
+                <Text style={[styles.headerTitle, { color: colors.text }]} numberOfLines={1}>
+                  Rekening & Dompet
+                </Text>
+                <Text style={[styles.headerSub, { color: colors.textSecondary }]} numberOfLines={1}>
+                  Total Saldo Aktif:{' '}
+                  <Text style={{ fontWeight: '800', color: colors.incomeText }}>
+                    {formatRupiah(totalBalance, isBalanceHidden)}
+                  </Text>
+                </Text>
+              </View>
+              <NeoButton
+                title="Tambah"
+                variant="primary"
+                compact
+                icon={<Plus size={14} color="#FFF" strokeWidth={2.6} />}
+                onPress={openCreateAccount}
+              />
+            </GlassBlurView>
+          </View>
+        </View>
+      </View>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: neoColors.bg },
+  safeArea: { flex: 1 },
+  topBarOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 20,
+  },
   headerBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    backgroundColor: neoColors.card,
-    borderBottomWidth: 2,
-    borderBottomColor: neoColors.black,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    gap: 10,
   },
-  headerTitle: { fontSize: 17, fontWeight: '900', color: neoColors.black },
-  headerSub: { fontSize: 12, fontWeight: '700', color: neoColors.muted },
+  headerBubbleWrap: {
+    flex: 1,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    overflow: 'hidden',
+  },
+  headerBubble: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingLeft: 16,
+    paddingRight: 10,
+    paddingVertical: 8,
+  },
+  headerTitle: { fontFamily: appFonts.extrabold, fontSize: 16, fontWeight: '800' },
+  headerSub: { fontFamily: appFonts.medium, fontSize: 11, fontWeight: '500', marginTop: 1 },
   accHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
   accIconBox: {
-    width: 40,
-    height: 40,
-    borderRadius: 11,
-    backgroundColor: neoColors.yellowSoft,
-    borderWidth: 2,
-    borderBottomWidth: 4,
-    borderRightWidth: 3,
-    borderColor: neoColors.black,
+    width: 42,
+    height: 42,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  accName: { fontSize: 14, fontWeight: '900', color: neoColors.black },
-  accBank: { fontSize: 11, fontWeight: '700', color: neoColors.muted },
+  accName: { fontFamily: appFonts.bold, fontSize: 15, fontWeight: '700' },
+  accBank: { fontFamily: appFonts.medium, fontSize: 11, fontWeight: '500', marginTop: 2 },
   iconBtn: {
-    padding: 7,
-    borderRadius: 8,
-    borderWidth: 1.5,
-    borderColor: neoColors.black,
-    backgroundColor: neoColors.card,
+    padding: 8,
+    borderRadius: 10,
+    borderWidth: 1,
   },
   balanceSection: {
-    marginTop: 12,
-    paddingTop: 10,
-    borderTopWidth: 2,
-    borderTopColor: 'rgba(0,0,0,0.1)',
+    marginTop: 14,
+    paddingTop: 12,
+    borderTopWidth: 1,
   },
-  balanceLabel: { fontSize: 10, fontWeight: '900', color: neoColors.muted },
-  balanceVal: { fontSize: 20, fontWeight: '900', color: neoColors.black, marginTop: 2 },
+  balanceLabel: {
+    fontFamily: appFonts.bold,
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 0.6,
+  },
+  balanceVal: {
+    fontFamily: appFonts.black,
+    fontSize: 22,
+    fontWeight: '900',
+    marginTop: 3,
+    letterSpacing: -0.4,
+  },
   accFooter: {
-    marginTop: 12,
-    paddingTop: 10,
-    borderTopWidth: 2,
-    borderTopColor: 'rgba(0,0,0,0.1)',
+    marginTop: 14,
+    paddingTop: 12,
+    borderTopWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
   reconcileBtn: {
-    ...neoBoxStyle,
-    backgroundColor: neoColors.amberSoft,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    borderRadius: radius.sm,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
   },
-  reconcileBtnText: { fontSize: 11, fontWeight: '900', color: neoColors.black },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.68)',
-    justifyContent: 'center',
-    padding: 14,
-  },
-  dialog: {
-    backgroundColor: neoColors.card,
-    borderRadius: 16,
-    borderWidth: 3,
-    borderBottomWidth: 7,
-    borderRightWidth: 6,
-    borderColor: neoColors.black,
-    overflow: 'hidden',
-  },
-  dialogHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: 14,
-    backgroundColor: neoColors.amberSoft,
-    borderBottomWidth: 2,
-    borderBottomColor: neoColors.black,
-  },
-  dialogTitle: { fontSize: 14, fontWeight: '900', textTransform: 'uppercase', color: neoColors.black },
-  closeBtn: {
-    padding: 5,
-    borderRadius: 8,
-    borderWidth: 2,
-    borderColor: neoColors.black,
-    backgroundColor: neoColors.card,
-  },
-  errorBox: {
-    padding: 10,
-    borderRadius: 10,
-    backgroundColor: neoColors.roseBg,
-    borderWidth: 2,
-    borderColor: neoColors.black,
-    marginBottom: 10,
-  },
-  errorText: { fontSize: 12, fontWeight: '800', color: '#881337' },
-  recordedBox: {
-    padding: 12,
-    backgroundColor: neoColors.yellowSoft,
-    borderRadius: 12,
-    borderWidth: 2,
-    borderColor: neoColors.black,
-    marginBottom: 12,
-  },
-  diffBanner: {
-    padding: 10,
-    borderRadius: 10,
-    borderWidth: 2,
-    borderColor: neoColors.black,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  sectionSubLabel: {
-    fontSize: 11,
-    fontWeight: '900',
-    color: neoColors.black,
-    marginBottom: 8,
-  },
-  reasonCard: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 10,
-    padding: 10,
-    borderRadius: 12,
-    borderWidth: 2,
-    borderColor: neoColors.black,
-    backgroundColor: neoColors.card,
-    marginBottom: 8,
-  },
-  reasonIcon: {
-    padding: 6,
-    borderRadius: 8,
-    backgroundColor: neoColors.card,
-    borderWidth: 1.5,
-    borderColor: neoColors.black,
-  },
-  reasonTitle: { fontSize: 12, fontWeight: '900', color: neoColors.black },
-  reasonDesc: { fontSize: 10, fontWeight: '600', color: '#334155', marginTop: 2 },
-  detailBox: {
-    padding: 12,
-    borderRadius: 12,
-    borderWidth: 2,
-    borderColor: neoColors.black,
-    backgroundColor: '#F8FAFC',
-    marginTop: 4,
-  },
-  previewBox: {
-    marginTop: 12,
-    padding: 12,
-    borderRadius: 12,
-    borderWidth: 2,
-    borderColor: neoColors.black,
-    backgroundColor: neoColors.bg,
-    gap: 6,
-  },
-  previewHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingBottom: 6,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(0,0,0,0.15)',
-  },
-  previewTitle: { fontSize: 11, fontWeight: '900', color: neoColors.black },
-  previewRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
-  previewKey: { fontSize: 11, fontWeight: '700', color: neoColors.muted },
-  previewVal: { fontSize: 11, fontWeight: '900', color: neoColors.black },
+  reconcileBtnText: { fontFamily: appFonts.semibold, fontSize: 12, fontWeight: '600' },
 });

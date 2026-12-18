@@ -1,17 +1,21 @@
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
-import { NavigationContainer } from '@react-navigation/native';
-import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { NavigationContainer, DarkTheme, DefaultTheme } from '@react-navigation/native';
+import { createBottomTabNavigator, BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   LayoutDashboard,
   ReceiptText,
   CreditCard,
-  Target,
   Menu,
+  Plus,
+  ChevronLeft,
 } from 'lucide-react-native';
 import { useAppData } from '../context/AppDataContext';
-import { neoColors, neoFonts } from '../theme/neo';
+import { useTheme } from '../context/ThemeContext';
+import { appFonts, radius } from '../theme/glass';
+import { GlassBlurView, ProgressiveEdgeBlur } from '../components/ui/NeoUI';
 import { AuthScreen } from '../screens/AuthScreen';
 import { DashboardScreen } from '../screens/DashboardScreen';
 import { TransactionsScreen } from '../screens/TransactionsScreen';
@@ -34,29 +38,229 @@ import { PlanningActionScreen } from '../screens/PlanningActionScreen';
 import { ModuleFormScreen } from '../screens/ModuleFormScreen';
 import { navigationRef } from './navigationRef';
 
+const GlassStackHeader: React.FC<any> = ({ options, navigation, back }) => {
+  const insets = useSafeAreaInsets();
+  const { theme } = useTheme();
+  const { colors } = theme;
+  const title = options?.title || 'DompetKu';
+
+  return (
+    <View
+      style={{
+        backgroundColor: colors.bg,
+        paddingTop: insets.top + 8,
+        paddingHorizontal: 16,
+        paddingBottom: 10,
+      }}
+    >
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          backgroundColor: colors.surface,
+          borderColor: colors.navBorder,
+          borderWidth: 1,
+          borderRadius: radius.pill,
+          paddingLeft: back ? 8 : 16,
+          paddingRight: 16,
+          paddingVertical: 8,
+          ...theme.cardShadow,
+        }}
+      >
+        {back ? (
+          <TouchableOpacityCompat
+            onPress={() => navigation.goBack()}
+            style={{
+              width: 32,
+              height: 32,
+              borderRadius: 16,
+              backgroundColor: colors.surfaceSubtle,
+              borderWidth: 1,
+              borderColor: colors.border,
+              alignItems: 'center',
+              justifyContent: 'center',
+              marginRight: 10,
+            }}
+          >
+            <ChevronLeft size={18} color={colors.text} strokeWidth={2.4} />
+          </TouchableOpacityCompat>
+        ) : null}
+        <Text
+          numberOfLines={1}
+          style={{
+            flex: 1,
+            fontFamily: appFonts.extrabold,
+            fontSize: 16,
+            fontWeight: '800',
+            color: colors.text,
+          }}
+        >
+          {title}
+        </Text>
+      </View>
+    </View>
+  );
+};
+
+const TouchableOpacityCompat = Pressable;
+
 const Tab = createBottomTabNavigator();
 const RootStack = createNativeStackNavigator();
 
+const FloatingTabBar: React.FC<BottomTabBarProps> = ({ state, descriptors, navigation }) => {
+  const insets = useSafeAreaInsets();
+  const { theme, getBlurTarget } = useTheme();
+  const { openQuickTx } = useAppData();
+  const { colors } = theme;
+  const activeRouteName = state.routes[state.index]?.name || 'Beranda';
+  const activeBlurTarget = getBlurTarget(activeRouteName);
+
+  return (
+    <View
+      pointerEvents="box-none"
+      style={[
+        styles.floatingOuter,
+        { height: 150 + Math.max(insets.bottom, 12) },
+      ]}
+    >
+      <ProgressiveEdgeBlur
+        position="bottom"
+        height={150 + Math.max(insets.bottom, 12)}
+        blurTarget={activeBlurTarget}
+      />
+      <View
+        pointerEvents="box-none"
+        style={[
+          styles.floatingBarWrap,
+          { bottom: Math.max(insets.bottom, 12) },
+        ]}
+      >
+      {/* Floating Pill Tab Bar */}
+      <View
+        style={[
+          styles.pillContainer,
+          {
+            borderColor: colors.navBorder,
+            boxShadow: theme.isDark
+              ? '0px 12px 32px rgba(0, 0, 0, 0.58)'
+              : '0px 10px 28px rgba(15, 23, 42, 0.16)',
+            ...theme.cardShadow,
+          },
+        ]}
+      >
+        <GlassBlurView
+          blurTarget={activeBlurTarget}
+          borderRadius={radius.pill}
+          overlayColor={colors.navBg}
+          style={styles.pillBlur}
+        >
+          {state.routes.map((route, index) => {
+            const { options } = descriptors[route.key];
+            const label =
+              typeof options.tabBarLabel === 'string'
+                ? options.tabBarLabel
+                : options.title !== undefined
+                ? options.title
+                : route.name;
+
+            const isFocused = state.index === index;
+            const color = isFocused ? colors.navActiveText : colors.navInactiveText;
+
+            const onPress = () => {
+              const event = navigation.emit({
+                type: 'tabPress',
+                target: route.key,
+                canPreventDefault: true,
+              });
+              if (!isFocused && !event.defaultPrevented) {
+                navigation.navigate(route.name);
+              }
+            };
+
+            const onLongPress = () => {
+              navigation.emit({
+                type: 'tabLongPress',
+                target: route.key,
+              });
+            };
+
+            return (
+              <Pressable
+                key={route.key}
+                accessibilityRole="button"
+                accessibilityState={isFocused ? { selected: true } : {}}
+                onPress={onPress}
+                onLongPress={onLongPress}
+                style={[
+                  styles.tabItem,
+                  isFocused && {
+                    backgroundColor: colors.navActivePill,
+                    borderWidth: 0.75,
+                    borderColor: theme.isDark
+                      ? 'rgba(255, 255, 255, 0.12)'
+                      : 'rgba(37, 99, 235, 0.14)',
+                  },
+                ]}
+              >
+                {options.tabBarIcon
+                  ? options.tabBarIcon({ focused: isFocused, color, size: 20 })
+                  : null}
+                <Text
+                  numberOfLines={1}
+                  style={[
+                    styles.tabLabel,
+                    {
+                      color,
+                      fontFamily: isFocused ? appFonts.bold : appFonts.medium,
+                      fontWeight: isFocused ? '700' : '500',
+                    },
+                  ]}
+                >
+                  {label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </GlassBlurView>
+      </View>
+
+      {/* Separate Circular (+) Quick Action Button */}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Catat Transaksi"
+        onPress={openQuickTx}
+        style={({ pressed }) => [
+          styles.fabWrap,
+          {
+            borderColor: colors.fabBorder,
+            boxShadow: theme.isDark
+              ? '0px 12px 32px rgba(0, 0, 0, 0.58)'
+              : '0px 10px 28px rgba(15, 23, 42, 0.16)',
+            ...theme.cardShadow,
+          },
+          pressed ? { transform: [{ scale: 0.94 }], opacity: 0.85 } : null,
+        ]}
+      >
+        <GlassBlurView
+          blurTarget={activeBlurTarget}
+          borderRadius={28}
+          overlayColor={colors.fabBg}
+          style={styles.fabBlur}
+        >
+          <Plus size={24} color={colors.fabIcon} strokeWidth={2.4} />
+        </GlassBlurView>
+      </Pressable>
+      </View>
+    </View>
+  );
+};
+
 const MainTabs: React.FC = () => (
   <Tab.Navigator
+    tabBar={(props) => <FloatingTabBar {...props} />}
     screenOptions={{
       headerShown: false,
       lazy: false,
-      tabBarStyle: {
-        backgroundColor: neoColors.card,
-        borderTopWidth: 2,
-        borderTopColor: neoColors.black,
-        height: 64,
-        paddingTop: 6,
-        paddingBottom: 8,
-      },
-      tabBarActiveTintColor: neoColors.black,
-      tabBarInactiveTintColor: neoColors.muted,
-      tabBarLabelStyle: {
-        fontFamily: neoFonts.black,
-        fontSize: 10,
-        fontWeight: '900',
-      },
     }}
   >
     <Tab.Screen
@@ -64,7 +268,7 @@ const MainTabs: React.FC = () => (
       component={DashboardScreen}
       options={{
         tabBarIcon: ({ color, size }) => (
-          <LayoutDashboard size={size - 2} color={color} strokeWidth={2.5} />
+          <LayoutDashboard size={size - 1} color={color} strokeWidth={2.1} />
         ),
       }}
     />
@@ -73,7 +277,7 @@ const MainTabs: React.FC = () => (
       component={TransactionsScreen}
       options={{
         tabBarIcon: ({ color, size }) => (
-          <ReceiptText size={size - 2} color={color} strokeWidth={2.5} />
+          <ReceiptText size={size - 1} color={color} strokeWidth={2.1} />
         ),
       }}
     />
@@ -82,16 +286,7 @@ const MainTabs: React.FC = () => (
       component={AccountsScreen}
       options={{
         tabBarIcon: ({ color, size }) => (
-          <CreditCard size={size - 2} color={color} strokeWidth={2.5} />
-        ),
-      }}
-    />
-    <Tab.Screen
-      name="Rencana"
-      component={PlanningScreen}
-      options={{
-        tabBarIcon: ({ color, size }) => (
-          <Target size={size - 2} color={color} strokeWidth={2.5} />
+          <CreditCard size={size - 1} color={color} strokeWidth={2.1} />
         ),
       }}
     />
@@ -100,7 +295,7 @@ const MainTabs: React.FC = () => (
       component={MoreScreen}
       options={{
         tabBarIcon: ({ color, size }) => (
-          <Menu size={size - 2} color={color} strokeWidth={2.5} />
+          <Menu size={size - 1} color={color} strokeWidth={2.1} />
         ),
       }}
     />
@@ -109,14 +304,26 @@ const MainTabs: React.FC = () => (
 
 export const AppNavigator: React.FC = () => {
   const { session, loading } = useAppData();
+  const { theme } = useTheme();
+  const { colors, isDark } = theme;
 
   if (loading) {
     return (
-      <View style={styles.loadingWrap}>
-        <View style={styles.loadingLogo}>
-          <Text style={styles.loadingLetter}>D</Text>
+      <View style={[styles.loadingWrap, { backgroundColor: colors.bg }]}>
+        <View
+          style={[
+            styles.loadingLogo,
+            {
+              backgroundColor: colors.surfaceElevated,
+              borderColor: colors.borderStrong,
+            },
+          ]}
+        >
+          <Text style={[styles.loadingLetter, { color: colors.text }]}>D</Text>
         </View>
-        <Text style={styles.loadingText}>MEMUAT SISTEM DOMPETKU...</Text>
+        <Text style={[styles.loadingText, { color: colors.textSecondary }]}>
+          MEMUAT SISTEM DOMPETKU...
+        </Text>
       </View>
     );
   }
@@ -125,131 +332,183 @@ export const AppNavigator: React.FC = () => {
     return <AuthScreen />;
   }
 
+  const navTheme = {
+    ...(isDark ? DarkTheme : DefaultTheme),
+    colors: {
+      ...(isDark ? DarkTheme.colors : DefaultTheme.colors),
+      background: colors.bg,
+      card: colors.bgSecondary,
+      text: colors.text,
+      border: colors.border,
+      primary: colors.primary,
+    },
+  };
+
   return (
-    <NavigationContainer ref={navigationRef}>
+    <NavigationContainer ref={navigationRef} theme={navTheme}>
       <RootStack.Navigator
         screenOptions={{
           animation: 'none',
-          headerStyle: { backgroundColor: neoColors.card },
-          headerTitleStyle: {
-            fontFamily: neoFonts.black,
-            fontWeight: '900',
-            fontSize: 15,
-            color: neoColors.black,
-          },
-          headerTintColor: neoColors.black,
-          headerShadowVisible: false,
+          header: (props) => <GlassStackHeader {...props} />,
+          contentStyle: { backgroundColor: colors.bg },
         }}
       >
         <RootStack.Screen name="MainTabs" component={MainTabs} options={{ headerShown: false }} />
-          <RootStack.Screen
-            name="Budgets"
-            component={BudgetsScreen}
-            options={{ title: 'Anggaran Bulanan' }}
-          />
-          <RootStack.Screen
-            name="Categories"
-            component={CategoriesScreen}
-            options={{ title: 'Kategori Keuangan' }}
-          />
-          <RootStack.Screen
-            name="MasterItems"
-            component={MasterItemsScreen}
-            options={{ title: 'Master Barang Rencana' }}
-          />
-          <RootStack.Screen
-            name="Assets"
-            component={AssetsScreen}
-            options={{ title: 'Aset & Kekayaan' }}
-          />
-          <RootStack.Screen
-            name="Business"
-            component={BusinessScreen}
-            options={{ title: 'Keuangan Usaha' }}
-          />
-          <RootStack.Screen
-            name="SharedWallet"
-            component={SharedWalletScreen}
-            options={{ title: 'Dompet Bersama' }}
-          />
-          <RootStack.Screen
-            name="Reports"
-            component={ReportsScreen}
-            options={{ title: 'Laporan & Analisis' }}
-          />
-          <RootStack.Screen
-            name="Settings"
-            component={SettingsScreen}
-            options={{ title: 'Pengaturan Akun' }}
-          />
-          <RootStack.Screen
-            name="QuickTransaction"
-            component={QuickTransactionScreen}
-            options={{ title: 'Catat Transaksi' }}
-          />
-          <RootStack.Screen
-            name="EditTransaction"
-            component={EditTransactionScreen}
-            options={{ title: 'Edit Transaksi' }}
-          />
-          <RootStack.Screen
-            name="AccountForm"
-            component={AccountFormScreen}
-            options={({ route }: any) => ({
-              title: route.params?.account ? 'Edit Rekening' : 'Tambah Rekening Baru',
-            })}
-          />
-          <RootStack.Screen
-            name="ReconcileAccount"
-            component={ReconcileAccountScreen}
-            options={{ title: 'Rekonsiliasi Saldo' }}
-          />
-          <RootStack.Screen
-            name="PlanningAction"
-            component={PlanningActionScreen}
-            options={{ title: 'Perencanaan Keuangan' }}
-          />
-          <RootStack.Screen
-            name="ModuleForm"
-            component={ModuleFormScreen}
-            options={{ title: 'Formulir' }}
-          />
-        </RootStack.Navigator>
-      </NavigationContainer>
+        <RootStack.Screen
+          name="Planning"
+          component={PlanningScreen}
+          options={{ headerShown: false }}
+        />
+        <RootStack.Screen
+          name="Budgets"
+          component={BudgetsScreen}
+          options={{ title: 'Anggaran Bulanan' }}
+        />
+        <RootStack.Screen
+          name="Categories"
+          component={CategoriesScreen}
+          options={{ title: 'Kategori Keuangan' }}
+        />
+        <RootStack.Screen
+          name="MasterItems"
+          component={MasterItemsScreen}
+          options={{ title: 'Master Barang Rencana' }}
+        />
+        <RootStack.Screen
+          name="Assets"
+          component={AssetsScreen}
+          options={{ title: 'Aset & Kekayaan' }}
+        />
+        <RootStack.Screen
+          name="Business"
+          component={BusinessScreen}
+          options={{ title: 'Keuangan Usaha' }}
+        />
+        <RootStack.Screen
+          name="SharedWallet"
+          component={SharedWalletScreen}
+          options={{ title: 'Dompet Bersama' }}
+        />
+        <RootStack.Screen
+          name="Reports"
+          component={ReportsScreen}
+          options={{ title: 'Laporan & Analisis' }}
+        />
+        <RootStack.Screen
+          name="Settings"
+          component={SettingsScreen}
+          options={{ title: 'Pengaturan Akun' }}
+        />
+        <RootStack.Screen
+          name="QuickTransaction"
+          component={QuickTransactionScreen}
+          options={{ title: 'Catat Transaksi' }}
+        />
+        <RootStack.Screen
+          name="EditTransaction"
+          component={EditTransactionScreen}
+          options={{ title: 'Edit Transaksi' }}
+        />
+        <RootStack.Screen
+          name="AccountForm"
+          component={AccountFormScreen}
+          options={({ route }: any) => ({
+            title: route.params?.account ? 'Edit Rekening' : 'Tambah Rekening Baru',
+          })}
+        />
+        <RootStack.Screen
+          name="ReconcileAccount"
+          component={ReconcileAccountScreen}
+          options={{ title: 'Rekonsiliasi Saldo' }}
+        />
+        <RootStack.Screen
+          name="PlanningAction"
+          component={PlanningActionScreen}
+          options={{ title: 'Perencanaan Keuangan' }}
+        />
+        <RootStack.Screen
+          name="ModuleForm"
+          component={ModuleFormScreen}
+          options={{ title: 'Formulir' }}
+        />
+      </RootStack.Navigator>
+    </NavigationContainer>
   );
 };
 
 const styles = StyleSheet.create({
-  loadingWrap: {
+  floatingOuter: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+  },
+  floatingBarWrap: {
+    position: 'absolute',
+    left: 14,
+    right: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  pillContainer: {
     flex: 1,
-    backgroundColor: neoColors.bg,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    overflow: 'hidden',
+  },
+  pillBlur: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 5,
+  },
+  tabItem: {
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 12,
+    paddingVertical: 7,
+    paddingHorizontal: 4,
+    borderRadius: radius.pill,
+    gap: 3,
+  },
+  tabLabel: {
+    fontSize: 10,
+  },
+  fabWrap: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    borderWidth: 1,
+    overflow: 'hidden',
+  },
+  fabBlur: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  loadingWrap: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 14,
   },
   loadingLogo: {
-    width: 52,
-    height: 52,
-    borderRadius: 14,
-    backgroundColor: neoColors.yellow,
-    borderWidth: 2,
-    borderBottomWidth: 5,
-    borderRightWidth: 4,
-    borderColor: neoColors.black,
+    width: 56,
+    height: 56,
+    borderRadius: radius.lg,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
   loadingLetter: {
-    fontFamily: neoFonts.black,
-    fontSize: 24,
-    fontWeight: '900',
-    color: neoColors.black,
+    fontFamily: appFonts.extrabold,
+    fontSize: 26,
+    fontWeight: '800',
   },
   loadingText: {
-    fontFamily: neoFonts.black,
+    fontFamily: appFonts.bold,
     fontSize: 11,
-    fontWeight: '900',
-    color: neoColors.black,
-    letterSpacing: 0.6,
+    fontWeight: '700',
+    letterSpacing: 1,
   },
 });

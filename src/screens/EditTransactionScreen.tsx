@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useAppData } from '../context/AppDataContext';
+import { useTheme } from '../context/ThemeContext';
 import { supabase } from '../lib/supabase';
 import { Transaction } from '../types/database';
 import {
@@ -16,8 +17,7 @@ import {
   getTodayDateStr,
   parseRawNumber,
 } from '../lib/formatters';
-import { neoColors } from '../theme/neo';
-import { NeoButton, NeoInput, NeoPickerField } from '../components/ui/NeoUI';
+import { NeoButton, NeoCard, NeoInput, NeoPickerField } from '../components/ui/NeoUI';
 import { getCategoryIconComponent } from '../lib/categoryIcons';
 
 export const EditTransactionScreen: React.FC = () => {
@@ -26,6 +26,8 @@ export const EditTransactionScreen: React.FC = () => {
   const tx: Transaction | undefined = route.params?.tx;
 
   const { session, filteredAccounts, categories, refresh } = useAppData();
+  const { theme } = useTheme();
+  const { colors } = theme;
 
   const [editDesc, setEditDesc] = useState(tx?.description || '');
   const [editAmount, setEditAmount] = useState(
@@ -71,14 +73,14 @@ export const EditTransactionScreen: React.FC = () => {
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      style={styles.container}
+      style={[styles.container, { backgroundColor: colors.bg }]}
     >
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.card}>
+        <NeoCard>
           <NeoInput label="Deskripsi" value={editDesc} onChangeText={setEditDesc} />
           <NeoInput
             label="Nominal (Rp)"
@@ -105,7 +107,7 @@ export const EditTransactionScreen: React.FC = () => {
                   .map((c) => ({
                     value: c.id,
                     label: c.name,
-                    icon: getCategoryIconComponent(c.icon, 14),
+                    icon: getCategoryIconComponent(c.icon, 14, colors.text),
                   })),
               ]}
             />
@@ -126,29 +128,20 @@ export const EditTransactionScreen: React.FC = () => {
             />
             <NeoButton
               title="Simpan"
-              variant="yellow"
+              variant="primary"
               onPress={handleSaveEdit}
               loading={saving}
               style={{ flex: 1.3 }}
             />
           </View>
-        </View>
+        </NeoCard>
       </ScrollView>
     </KeyboardAvoidingView>
   );
 };
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: neoColors.bg },
+  container: { flex: 1 },
   scrollContent: { padding: 16, paddingBottom: 36 },
-  card: {
-    backgroundColor: neoColors.card,
-    borderRadius: 16,
-    borderWidth: 2,
-    borderBottomWidth: 5,
-    borderRightWidth: 4,
-    borderColor: neoColors.black,
-    padding: 16,
-  },
   footerRow: { flexDirection: 'row', gap: 10, marginTop: 6 },
 });

@@ -2,8 +2,9 @@ import React from 'react';
 import { View, Text, ScrollView, RefreshControl, StyleSheet } from 'react-native';
 import { Plus } from 'lucide-react-native';
 import { useAppData } from '../context/AppDataContext';
+import { useTheme } from '../context/ThemeContext';
 import { formatDate, formatRupiah } from '../lib/formatters';
-import { neoColors } from '../theme/neo';
+import { appFonts } from '../theme/glass';
 import { NeoBadge, NeoButton, NeoCard } from '../components/ui/NeoUI';
 
 export const BusinessScreen: React.FC = () => {
@@ -15,6 +16,8 @@ export const BusinessScreen: React.FC = () => {
     refresh,
     refreshing,
   } = useAppData();
+  const { theme } = useTheme();
+  const { colors } = theme;
 
   const businessWsIds = workspaces.filter((w) => w.type === 'business').map((w) => w.id);
 
@@ -38,31 +41,46 @@ export const BusinessScreen: React.FC = () => {
 
   return (
     <ScrollView
-      style={styles.container}
-      contentContainerStyle={{ padding: 14, paddingBottom: 28, gap: 12 }}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}
+      style={[styles.container, { backgroundColor: colors.bg }]}
+      contentContainerStyle={{ padding: 16, paddingBottom: 32, gap: 12 }}
+      refreshControl={
+        <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.primary} />
+      }
     >
       <View style={{ flexDirection: 'row', gap: 10 }}>
-        <NeoCard bg="#ECFDF5" style={{ flex: 1 }}>
-          <Text style={styles.kicker}>PENDAPATAN</Text>
-          <Text style={[styles.bigVal, { color: neoColors.emerald }]} numberOfLines={1} adjustsFontSizeToFit>
+        <NeoCard style={{ flex: 1 }}>
+          <Text style={[styles.kicker, { color: colors.textMuted }]}>PENDAPATAN</Text>
+          <Text
+            style={[styles.bigVal, { color: colors.incomeText }]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+          >
             {formatRupiah(revenue, isBalanceHidden)}
           </Text>
         </NeoCard>
-        <NeoCard bg="#FFF1F2" style={{ flex: 1 }}>
-          <Text style={styles.kicker}>BIAYA OPEX</Text>
-          <Text style={[styles.bigVal, { color: neoColors.rose }]} numberOfLines={1} adjustsFontSizeToFit>
+        <NeoCard style={{ flex: 1 }}>
+          <Text style={[styles.kicker, { color: colors.textMuted }]}>BIAYA OPEX</Text>
+          <Text
+            style={[styles.bigVal, { color: colors.expenseText }]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+          >
             {formatRupiah(opex, isBalanceHidden)}
           </Text>
         </NeoCard>
       </View>
 
-      <NeoCard bg={neoColors.amberSoft}>
-        <Text style={styles.kicker}>LABA BERSIH (NET PROFIT)</Text>
+      <NeoCard>
+        <Text style={[styles.kicker, { color: colors.textMuted }]}>
+          LABA BERSIH (NET PROFIT)
+        </Text>
         <Text
           style={[
             styles.bigVal,
-            { color: netProfit >= 0 ? neoColors.indigo : neoColors.rose, fontSize: 20 },
+            {
+              color: netProfit >= 0 ? colors.incomeText : colors.dangerText,
+              fontSize: 22,
+            },
           ]}
         >
           {netProfit >= 0 ? '+' : ''}
@@ -73,20 +91,31 @@ export const BusinessScreen: React.FC = () => {
       <NeoButton
         title="Tambah Mutasi Usaha"
         variant="primary"
-        icon={<Plus size={15} color="#FFF" strokeWidth={3} />}
+        icon={<Plus size={15} color="#FFF" strokeWidth={2.6} />}
         onPress={openQuickTx}
       />
 
       <NeoCard style={{ padding: 0, overflow: 'hidden' }}>
-        <View style={styles.ledgerHeader}>
-          <Text style={{ fontSize: 13, fontWeight: '900', color: neoColors.black }}>
+        <View style={[styles.ledgerHeader, { borderBottomColor: colors.divider }]}>
+          <Text style={{ fontSize: 13, fontWeight: '700', color: colors.text }}>
             RIWAYAT MUTASI USAHA
           </Text>
-          <NeoBadge label={`${businessTxs.length} Trx`} bg="#FFF" />
+          <NeoBadge
+            label={`${businessTxs.length} Trx`}
+            bg={colors.surfaceSubtle}
+            color={colors.textSecondary}
+          />
         </View>
         {businessTxs.length === 0 ? (
           <View style={{ padding: 24, alignItems: 'center' }}>
-            <Text style={{ fontSize: 12, fontWeight: '700', color: neoColors.muted, textAlign: 'center' }}>
+            <Text
+              style={{
+                fontSize: 12,
+                fontWeight: '500',
+                color: colors.textMuted,
+                textAlign: 'center',
+              }}
+            >
               Belum ada mutasi usaha terpisah. Pilih workspace Usaha atau sertakan kata kunci usaha/klien/stok.
             </Text>
           </View>
@@ -96,22 +125,22 @@ export const BusinessScreen: React.FC = () => {
               key={tx.id}
               style={[
                 styles.txRow,
-                idx > 0 && { borderTopWidth: 1.5, borderTopColor: '#EAE8DE' },
+                idx > 0 && { borderTopWidth: 1, borderTopColor: colors.divider },
               ]}
             >
               <View style={{ flex: 1, paddingRight: 8 }}>
-                <Text style={{ fontSize: 13, fontWeight: '800', color: neoColors.black }}>
+                <Text style={{ fontSize: 13, fontWeight: '600', color: colors.text }}>
                   {tx.description}
                 </Text>
-                <Text style={{ fontSize: 11, fontWeight: '600', color: neoColors.muted, marginTop: 2 }}>
+                <Text style={{ fontSize: 11, fontWeight: '400', color: colors.textMuted, marginTop: 2 }}>
                   {formatDate(tx.date)} • {tx.source_account?.name || '-'}
                 </Text>
               </View>
               <Text
                 style={{
                   fontSize: 13,
-                  fontWeight: '900',
-                  color: tx.type === 'income' ? neoColors.emerald : neoColors.rose,
+                  fontWeight: '700',
+                  color: tx.type === 'income' ? colors.incomeText : colors.expenseText,
                 }}
               >
                 {tx.type === 'income' ? '+' : '-'}
@@ -126,23 +155,21 @@ export const BusinessScreen: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: neoColors.bg },
-  kicker: { fontSize: 10, fontWeight: '900', color: '#334155' },
-  bigVal: { fontSize: 17, fontWeight: '900', marginTop: 4 },
+  container: { flex: 1 },
+  kicker: { fontFamily: appFonts.bold, fontSize: 10, fontWeight: '700', letterSpacing: 0.5 },
+  bigVal: { fontFamily: appFonts.black, fontSize: 18, fontWeight: '900', marginTop: 4 },
   ledgerHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    padding: 14,
-    backgroundColor: neoColors.yellowSoft,
-    borderBottomWidth: 2,
-    borderBottomColor: neoColors.black,
+    padding: 16,
+    borderBottomWidth: 1,
   },
   txRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 11,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
   },
 });

@@ -11,11 +11,12 @@ import {
 } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useAppData } from '../context/AppDataContext';
+import { useTheme } from '../context/ThemeContext';
 import { supabase } from '../lib/supabase';
 import { Budget } from '../types/database';
 import { formatNumberWithDots, parseRawNumber } from '../lib/formatters';
-import { neoColors } from '../theme/neo';
-import { NeoButton, NeoInput, NeoPickerField } from '../components/ui/NeoUI';
+import { appFonts, radius } from '../theme/glass';
+import { NeoButton, NeoCard, NeoInput, NeoPickerField } from '../components/ui/NeoUI';
 import { AVAILABLE_CATEGORY_ICONS, getCategoryIconComponent } from '../lib/categoryIcons';
 
 export type ModuleFormMode =
@@ -33,6 +34,8 @@ export const ModuleFormScreen: React.FC = () => {
   const editingBudget: Budget | undefined = route.params?.budget;
 
   const { session, categories, refresh } = useAppData();
+  const { theme } = useTheme();
+  const { colors } = theme;
   const [saving, setSaving] = useState(false);
 
   // Budget
@@ -272,14 +275,14 @@ export const ModuleFormScreen: React.FC = () => {
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      style={styles.container}
+      style={[styles.container, { backgroundColor: colors.bg }]}
     >
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.card}>
+        <NeoCard>
           {mode === 'budget' ? (
             <>
               <NeoPickerField
@@ -290,7 +293,7 @@ export const ModuleFormScreen: React.FC = () => {
                 options={expenseCats.map((c) => ({
                   value: c.id,
                   label: c.name,
-                  icon: getCategoryIconComponent(c.icon, 14),
+                  icon: getCategoryIconComponent(c.icon, 14, colors.text),
                 }))}
               />
               <NeoInput
@@ -319,7 +322,9 @@ export const ModuleFormScreen: React.FC = () => {
                   { value: 'income', label: 'Pemasukan' },
                 ]}
               />
-              <Text style={styles.iconSectionLabel}>IKON KATEGORI</Text>
+              <Text style={[styles.iconSectionLabel, { color: colors.textSecondary }]}>
+                IKON KATEGORI
+              </Text>
               <View style={styles.iconGrid}>
                 {AVAILABLE_CATEGORY_ICONS.map((item) => {
                   const IconComp = item.icon;
@@ -331,10 +336,17 @@ export const ModuleFormScreen: React.FC = () => {
                       onPress={() => setCatIcon(item.key)}
                       style={[
                         styles.iconChoice,
-                        active && { backgroundColor: neoColors.yellow },
+                        {
+                          backgroundColor: active ? colors.primarySoft : colors.surfaceSubtle,
+                          borderColor: active ? colors.primary : colors.border,
+                        },
                       ]}
                     >
-                      <IconComp size={16} color={neoColors.black} strokeWidth={2.4} />
+                      <IconComp
+                        size={16}
+                        color={active ? colors.primary : colors.text}
+                        strokeWidth={2.2}
+                      />
                     </Pressable>
                   );
                 })}
@@ -403,29 +415,20 @@ export const ModuleFormScreen: React.FC = () => {
               </View>
             </>
           ) : null}
-        </View>
+        </NeoCard>
       </ScrollView>
     </KeyboardAvoidingView>
   );
 };
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: neoColors.bg },
+  container: { flex: 1 },
   scrollContent: { padding: 16, paddingBottom: 36 },
-  card: {
-    backgroundColor: neoColors.card,
-    borderRadius: 16,
-    borderWidth: 2,
-    borderBottomWidth: 5,
-    borderRightWidth: 4,
-    borderColor: neoColors.black,
-    padding: 16,
-  },
   footerRow: { flexDirection: 'row', gap: 10, marginTop: 6 },
   iconSectionLabel: {
+    fontFamily: appFonts.bold,
     fontSize: 10,
-    fontWeight: '900',
-    color: neoColors.black,
+    fontWeight: '700',
     letterSpacing: 0.6,
     marginBottom: 8,
   },
@@ -438,10 +441,8 @@ const styles = StyleSheet.create({
   iconChoice: {
     width: 38,
     height: 38,
-    borderRadius: 10,
-    borderWidth: 2,
-    borderColor: neoColors.black,
-    backgroundColor: neoColors.card,
+    borderRadius: radius.sm,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },

@@ -30,7 +30,6 @@ import {
   ShoppingBasket,
   Wallet,
 } from 'lucide-react-native';
-import { neoColors } from '../theme/neo';
 
 export const AVAILABLE_CATEGORY_ICONS = [
   { key: 'utensils', label: 'Makan & Minum', icon: Utensils },
@@ -66,10 +65,10 @@ export const AVAILABLE_CATEGORY_ICONS = [
 
 export function getCategoryIconComponent(
   iconKey?: string | null,
-  size: number = 15,
-  color: string = neoColors.black
+  size: number = 16,
+  color: string = '#FFFFFF'
 ) {
   const match = AVAILABLE_CATEGORY_ICONS.find((item) => item.key === iconKey);
   const IconComponent = match ? match.icon : Tag;
-  return <IconComponent size={size} color={color} strokeWidth={2.4} />;
+  return <IconComponent size={size} color={color} strokeWidth={2.2} />;
 }

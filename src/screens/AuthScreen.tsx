@@ -12,8 +12,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import * as WebBrowser from 'expo-web-browser';
 import { makeRedirectUri } from 'expo-auth-session';
 import { supabase } from '../lib/supabase';
-import { neoColors, neoCardStyle } from '../theme/neo';
-import { NeoButton, NeoInput } from '../components/ui/NeoUI';
+import { useTheme } from '../context/ThemeContext';
+import { appFonts, radius } from '../theme/glass';
+import { GlassBackdrop, NeoButton, NeoCard, NeoInput } from '../components/ui/NeoUI';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -43,6 +44,9 @@ function extractAuthParams(url: string): Record<string, string> {
 }
 
 export const AuthScreen: React.FC = () => {
+  const { theme } = useTheme();
+  const { colors } = theme;
+
   const [isRegister, setIsRegister] = useState(false);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -154,7 +158,8 @@ export const AuthScreen: React.FC = () => {
   }
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.bg }]}>
+      <GlassBackdrop />
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={{ flex: 1 }}
@@ -163,20 +168,28 @@ export const AuthScreen: React.FC = () => {
           contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
         >
-          <View style={[neoCardStyle, styles.card]}>
+          <NeoCard blur style={styles.card}>
             <View style={styles.logoWrap}>
-              <View style={styles.logoBadge}>
+              <View style={[styles.logoBadge, { backgroundColor: colors.primary }]}>
                 <Text style={styles.logoLetter}>D</Text>
               </View>
-              <Text style={styles.brandTitle}>DompetKu</Text>
-              <Text style={styles.brandSub}>
+              <Text style={[styles.brandTitle, { color: colors.text }]}>DompetKu</Text>
+              <Text style={[styles.brandSub, { color: colors.textSecondary }]}>
                 Platform Manajemen Keuangan Terpadu
               </Text>
             </View>
 
             {errorMsg ? (
-              <View style={styles.errorBox}>
-                <Text style={styles.errorText}>{errorMsg}</Text>
+              <View
+                style={[
+                  styles.errorBox,
+                  {
+                    backgroundColor: colors.dangerSoft,
+                    borderColor: colors.danger,
+                  },
+                ]}
+              >
+                <Text style={[styles.errorText, { color: colors.dangerText }]}>{errorMsg}</Text>
               </View>
             ) : null}
 
@@ -208,7 +221,7 @@ export const AuthScreen: React.FC = () => {
 
             <NeoButton
               title={isRegister ? 'Daftar Sekarang' : 'Masuk ke DompetKu'}
-              variant="yellow"
+              variant="primary"
               onPress={handleSubmit}
               loading={loading}
               disabled={googleLoading}
@@ -216,9 +229,9 @@ export const AuthScreen: React.FC = () => {
             />
 
             <View style={styles.dividerRow}>
-              <View style={styles.dividerLine} />
-              <Text style={styles.dividerText}>ATAU</Text>
-              <View style={styles.dividerLine} />
+              <View style={[styles.dividerLine, { backgroundColor: colors.divider }]} />
+              <Text style={[styles.dividerText, { color: colors.textMuted }]}>ATAU</Text>
+              <View style={[styles.dividerLine, { backgroundColor: colors.divider }]} />
             </View>
 
             <NeoButton
@@ -230,7 +243,7 @@ export const AuthScreen: React.FC = () => {
             />
 
             <View style={styles.switchRow}>
-              <Text style={styles.switchLabel}>
+              <Text style={[styles.switchLabel, { color: colors.textSecondary }]}>
                 {isRegister ? 'Sudah punya akun?' : 'Belum punya akun?'}
               </Text>
               <TouchableOpacity
@@ -239,12 +252,12 @@ export const AuthScreen: React.FC = () => {
                   setErrorMsg('');
                 }}
               >
-                <Text style={styles.switchAction}>
+                <Text style={[styles.switchAction, { color: colors.primary }]}>
                   {isRegister ? ' Masuk' : ' Daftar'}
                 </Text>
               </TouchableOpacity>
             </View>
-          </View>
+          </NeoCard>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -254,7 +267,6 @@ export const AuthScreen: React.FC = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: neoColors.bg,
   },
   scrollContent: {
     flexGrow: 1,
@@ -266,85 +278,76 @@ const styles = StyleSheet.create({
   },
   logoWrap: {
     alignItems: 'center',
-    marginBottom: 20,
+    marginBottom: 24,
   },
   logoBadge: {
-    width: 52,
-    height: 52,
-    borderRadius: 14,
-    backgroundColor: neoColors.yellow,
-    borderWidth: 2,
-    borderBottomWidth: 5,
-    borderRightWidth: 4,
-    borderColor: neoColors.black,
+    width: 60,
+    height: 60,
+    borderRadius: radius.lg,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 10,
+    marginBottom: 12,
   },
   logoLetter: {
-    fontSize: 24,
+    fontFamily: appFonts.black,
+    fontSize: 28,
     fontWeight: '900',
-    color: neoColors.black,
+    color: '#FFFFFF',
   },
   brandTitle: {
+    fontFamily: appFonts.black,
     fontSize: 24,
     fontWeight: '900',
-    color: neoColors.black,
-    letterSpacing: -0.5,
+    letterSpacing: -0.4,
   },
   brandSub: {
+    fontFamily: appFonts.medium,
     fontSize: 12,
-    fontWeight: '700',
-    color: neoColors.muted,
-    marginTop: 2,
+    fontWeight: '500',
+    marginTop: 4,
+    textAlign: 'center',
   },
   errorBox: {
-    padding: 10,
-    borderRadius: 10,
-    backgroundColor: neoColors.roseBg,
-    borderWidth: 2,
-    borderColor: neoColors.black,
+    padding: 12,
+    borderRadius: radius.md,
+    borderWidth: 1,
     marginBottom: 14,
   },
   errorText: {
+    fontFamily: appFonts.semibold,
     fontSize: 12,
-    fontWeight: '800',
-    color: '#881337',
-  },
-  switchRow: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginTop: 18,
-    paddingTop: 14,
-    borderTopWidth: 2,
-    borderTopColor: neoColors.black,
-  },
-  switchLabel: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#334155',
-  },
-  switchAction: {
-    fontSize: 12,
-    fontWeight: '900',
-    color: neoColors.indigo,
+    fontWeight: '600',
+    textAlign: 'center',
   },
   dividerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginVertical: 14,
+    marginVertical: 16,
+    gap: 10,
   },
   dividerLine: {
     flex: 1,
-    height: 2,
-    backgroundColor: neoColors.black,
+    height: 1,
   },
   dividerText: {
-    marginHorizontal: 10,
+    fontFamily: appFonts.bold,
     fontSize: 11,
-    fontWeight: '900',
-    color: neoColors.muted,
-    letterSpacing: 0.8,
+    fontWeight: '700',
+    letterSpacing: 0.6,
+  },
+  switchRow: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    marginTop: 18,
+  },
+  switchLabel: {
+    fontFamily: appFonts.medium,
+    fontSize: 13,
+    fontWeight: '500',
+  },
+  switchAction: {
+    fontFamily: appFonts.bold,
+    fontSize: 13,
+    fontWeight: '700',
   },
 });

@@ -9,8 +9,10 @@ import {
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
+import { BlurView } from 'expo-blur';
 import { X, AlertCircle } from 'lucide-react-native';
 import { useAppData } from '../context/AppDataContext';
+import { useTheme } from '../context/ThemeContext';
 import { AccountingEngine } from '../lib/accounting';
 import {
   formatNumberWithDots,
@@ -18,7 +20,7 @@ import {
   getTodayDateStr,
   parseRawNumber,
 } from '../lib/formatters';
-import { neoColors } from '../theme/neo';
+import { appFonts, radius } from '../theme/glass';
 import { NeoButton, NeoInput, NeoPickerField } from './ui/NeoUI';
 
 export const QuickTransactionModal: React.FC = () => {
@@ -33,6 +35,8 @@ export const QuickTransactionModal: React.FC = () => {
     isBalanceHidden,
     refresh,
   } = useAppData();
+  const { theme } = useTheme();
+  const { colors } = theme;
 
   const [type, setType] = useState<'expense' | 'income' | 'transfer'>('expense');
   const [amount, setAmount] = useState('');
@@ -118,160 +122,215 @@ export const QuickTransactionModal: React.FC = () => {
     <Modal
       visible={quickTxVisible}
       transparent
-      animationType="none"
+      animationType="fade"
       onRequestClose={closeQuickTx}
     >
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={styles.overlay}
+        style={[styles.overlay, { backgroundColor: colors.modalBackdrop }]}
       >
-        <View style={styles.dialog}>
-          <View style={styles.header}>
-            <Text style={styles.headerTitle}>Catat Transaksi</Text>
-            <TouchableOpacity onPress={closeQuickTx} style={styles.closeBtn}>
-              <X size={16} color={neoColors.black} strokeWidth={3} />
-            </TouchableOpacity>
-          </View>
-
-          <ScrollView
-            style={{ maxHeight: 540 }}
-            contentContainerStyle={{ padding: 16 }}
-            keyboardShouldPersistTaps="handled"
+        <View
+          style={[
+            styles.dialog,
+            {
+              backgroundColor: colors.surfaceStrong,
+              borderColor: colors.borderStrong,
+              ...theme.cardShadow,
+            },
+          ]}
+        >
+          <BlurView
+            tint={theme.blurTint}
+            intensity={theme.navBlurIntensity}
+            blurReductionFactor={2.5}
           >
-            {errorMsg ? (
-              <View style={styles.errorBox}>
-                <AlertCircle size={15} color="#881337" />
-                <Text style={styles.errorText}>{errorMsg}</Text>
-              </View>
-            ) : null}
+            <View
+              style={[
+                styles.header,
+                {
+                  borderBottomColor: colors.divider,
+                  backgroundColor: colors.surfaceSubtle,
+                },
+              ]}
+            >
+              <Text style={[styles.headerTitle, { color: colors.text }]}>Catat Transaksi</Text>
+              <TouchableOpacity
+                onPress={closeQuickTx}
+                style={[
+                  styles.closeBtn,
+                  {
+                    backgroundColor: colors.surfaceElevated,
+                    borderColor: colors.border,
+                  },
+                ]}
+              >
+                <X size={16} color={colors.text} strokeWidth={2.4} />
+              </TouchableOpacity>
+            </View>
 
-            {/* Segmented Type Selector */}
-            <View style={styles.segmentWrap}>
-              {(['expense', 'income', 'transfer'] as const).map((t) => {
-                const active = type === t;
-                const activeBg =
-                  t === 'expense'
-                    ? neoColors.roseBg
-                    : t === 'income'
-                    ? neoColors.emeraldBg
-                    : neoColors.yellow;
-                const label =
-                  t === 'expense'
-                    ? 'Pengeluaran'
-                    : t === 'income'
-                    ? 'Pemasukan'
-                    : 'Transfer';
-                return (
-                  <TouchableOpacity
-                    key={t}
-                    onPress={() => {
-                      setType(t);
-                      setCategoryId('');
-                    }}
-                    style={[
-                      styles.segmentBtn,
-                      active && {
-                        backgroundColor: activeBg,
-                        borderWidth: 2,
-                        borderColor: neoColors.black,
-                      },
-                    ]}
-                  >
-                    <Text
+            <ScrollView
+              style={{ maxHeight: 540 }}
+              contentContainerStyle={{ padding: 16 }}
+              keyboardShouldPersistTaps="handled"
+            >
+              {errorMsg ? (
+                <View
+                  style={[
+                    styles.errorBox,
+                    {
+                      backgroundColor: colors.dangerSoft,
+                      borderColor: colors.danger,
+                    },
+                  ]}
+                >
+                  <AlertCircle size={15} color={colors.dangerText} />
+                  <Text style={[styles.errorText, { color: colors.dangerText }]}>{errorMsg}</Text>
+                </View>
+              ) : null}
+
+              {/* Segmented Type Selector */}
+              <View
+                style={[
+                  styles.segmentWrap,
+                  {
+                    backgroundColor: colors.surfaceSubtle,
+                    borderColor: colors.border,
+                  },
+                ]}
+              >
+                {(['expense', 'income', 'transfer'] as const).map((t) => {
+                  const active = type === t;
+                  const activeBg =
+                    t === 'expense'
+                      ? colors.expenseSoft
+                      : t === 'income'
+                      ? colors.incomeSoft
+                      : colors.primarySoft;
+                  const activeColor =
+                    t === 'expense'
+                      ? colors.expenseText
+                      : t === 'income'
+                      ? colors.incomeText
+                      : colors.primary;
+                  const label =
+                    t === 'expense'
+                      ? 'Pengeluaran'
+                      : t === 'income'
+                      ? 'Pemasukan'
+                      : 'Transfer';
+                  return (
+                    <TouchableOpacity
+                      key={t}
+                      onPress={() => {
+                        setType(t);
+                        setCategoryId('');
+                      }}
                       style={[
-                        styles.segmentText,
-                        active && { fontWeight: '900', color: neoColors.black },
+                        styles.segmentBtn,
+                        active && {
+                          backgroundColor: activeBg,
+                          borderWidth: 1,
+                          borderColor: activeColor,
+                        },
                       ]}
                     >
-                      {label}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
+                      <Text
+                        style={[
+                          styles.segmentText,
+                          { color: colors.textSecondary },
+                          active && { fontWeight: '700', color: activeColor },
+                        ]}
+                      >
+                        {label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
 
-            <NeoInput
-              label="Nominal (Rp)"
-              prefix="Rp"
-              keyboardType="numeric"
-              placeholder="0"
-              value={amount}
-              onChangeText={(val) => setAmount(formatNumberWithDots(val))}
-            />
+              <NeoInput
+                label="Nominal (Rp)"
+                prefix="Rp"
+                keyboardType="numeric"
+                placeholder="0"
+                value={amount}
+                onChangeText={(val) => setAmount(formatNumberWithDots(val))}
+              />
 
-            <NeoInput
-              label="Tanggal (YYYY-MM-DD)"
-              placeholder="2026-12-12"
-              value={date}
-              onChangeText={setDate}
-            />
+              <NeoInput
+                label="Tanggal (YYYY-MM-DD)"
+                placeholder="2026-12-12"
+                value={date}
+                onChangeText={setDate}
+              />
 
-            <NeoInput
-              label="Deskripsi Transaksi"
-              placeholder="Contoh: Belanja Bulanan / Pembayaran Klien"
-              value={description}
-              onChangeText={setDescription}
-            />
+              <NeoInput
+                label="Deskripsi Transaksi"
+                placeholder="Contoh: Belanja Bulanan / Pembayaran Klien"
+                value={description}
+                onChangeText={setDescription}
+              />
 
-            <NeoPickerField
-              label={type === 'transfer' ? 'Dari Rekening Asal' : 'Pilih Rekening'}
-              value={sourceAccountId}
-              options={accountOptions}
-              onSelect={setSourceAccountId}
-              searchable
-              placeholder="Pilih rekening..."
-            />
-
-            {type === 'transfer' ? (
               <NeoPickerField
-                label="Ke Rekening Tujuan"
-                value={destinationAccountId}
-                options={accountOptions.filter((a) => a.value !== sourceAccountId)}
-                onSelect={setDestinationAccountId}
+                label={type === 'transfer' ? 'Dari Rekening Asal' : 'Pilih Rekening'}
+                value={sourceAccountId}
+                options={accountOptions}
+                onSelect={setSourceAccountId}
                 searchable
-                placeholder="Pilih rekening tujuan..."
+                placeholder="Pilih rekening..."
               />
-            ) : (
-              <NeoPickerField
-                label="Kategori"
-                value={categoryId}
-                options={categoryOptions}
-                onSelect={setCategoryId}
-                searchable
-                placeholder="Pilih kategori (opsional)..."
-              />
-            )}
 
-            <NeoInput
-              label="Pihak Terkait / Toko (Opsional)"
-              placeholder="Contoh: Alfamart, Gojek, Klien"
-              value={merchantRecipient}
-              onChangeText={setMerchantRecipient}
-            />
+              {type === 'transfer' ? (
+                <NeoPickerField
+                  label="Ke Rekening Tujuan"
+                  value={destinationAccountId}
+                  options={accountOptions.filter((a) => a.value !== sourceAccountId)}
+                  onSelect={setDestinationAccountId}
+                  searchable
+                  placeholder="Pilih rekening tujuan..."
+                />
+              ) : (
+                <NeoPickerField
+                  label="Kategori"
+                  value={categoryId}
+                  options={categoryOptions}
+                  onSelect={setCategoryId}
+                  searchable
+                  placeholder="Pilih kategori (opsional)..."
+                />
+              )}
 
-            <NeoInput
-              label="Catatan (Opsional)"
-              placeholder="Catatan tambahan..."
-              value={notes}
-              onChangeText={setNotes}
-            />
+              <NeoInput
+                label="Pihak Terkait / Toko (Opsional)"
+                placeholder="Contoh: Alfamart, Gojek, Klien"
+                value={merchantRecipient}
+                onChangeText={setMerchantRecipient}
+              />
 
-            <View style={styles.footerRow}>
-              <NeoButton
-                title="Batal"
-                variant="secondary"
-                onPress={closeQuickTx}
-                style={{ flex: 1 }}
+              <NeoInput
+                label="Catatan (Opsional)"
+                placeholder="Catatan tambahan..."
+                value={notes}
+                onChangeText={setNotes}
               />
-              <NeoButton
-                title="Simpan Transaksi"
-                variant="yellow"
-                onPress={handleSubmit}
-                loading={loading}
-                style={{ flex: 1.4 }}
-              />
-            </View>
-          </ScrollView>
+
+              <View style={[styles.footerRow, { borderTopColor: colors.divider }]}>
+                <NeoButton
+                  title="Batal"
+                  variant="secondary"
+                  onPress={closeQuickTx}
+                  style={{ flex: 1 }}
+                />
+                <NeoButton
+                  title="Simpan Transaksi"
+                  variant="primary"
+                  onPress={handleSubmit}
+                  loading={loading}
+                  style={{ flex: 1.4 }}
+                />
+              </View>
+            </ScrollView>
+          </BlurView>
         </View>
       </KeyboardAvoidingView>
     </Modal>
@@ -281,86 +340,73 @@ export const QuickTransactionModal: React.FC = () => {
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.68)',
     justifyContent: 'center',
     padding: 14,
   },
   dialog: {
-    backgroundColor: neoColors.card,
-    borderRadius: 16,
-    borderWidth: 3,
-    borderBottomWidth: 7,
-    borderRightWidth: 6,
-    borderColor: neoColors.black,
+    borderRadius: radius.xl,
+    borderWidth: 1,
     overflow: 'hidden',
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
+    paddingHorizontal: 18,
     paddingVertical: 14,
-    backgroundColor: neoColors.amberSoft,
-    borderBottomWidth: 2,
-    borderBottomColor: neoColors.black,
+    borderBottomWidth: 1,
   },
   headerTitle: {
+    fontFamily: appFonts.bold,
     fontSize: 14,
-    fontWeight: '900',
+    fontWeight: '700',
     textTransform: 'uppercase',
-    color: neoColors.black,
+    letterSpacing: 0.6,
   },
   closeBtn: {
-    padding: 5,
-    borderRadius: 8,
-    borderWidth: 2,
-    borderColor: neoColors.black,
-    backgroundColor: neoColors.card,
+    padding: 6,
+    borderRadius: radius.pill,
+    borderWidth: 1,
   },
   errorBox: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    padding: 10,
-    backgroundColor: neoColors.roseBg,
-    borderWidth: 2,
-    borderColor: neoColors.black,
-    borderRadius: 10,
-    marginBottom: 12,
+    padding: 12,
+    borderWidth: 1,
+    borderRadius: radius.md,
+    marginBottom: 14,
   },
   errorText: {
     flex: 1,
+    fontFamily: appFonts.semibold,
     fontSize: 12,
-    fontWeight: '800',
-    color: '#881337',
+    fontWeight: '600',
   },
   segmentWrap: {
     flexDirection: 'row',
-    backgroundColor: neoColors.bg,
-    borderWidth: 2,
-    borderColor: neoColors.black,
-    borderRadius: 12,
+    borderWidth: 1,
+    borderRadius: radius.md,
     padding: 4,
     gap: 4,
     marginBottom: 14,
   },
   segmentBtn: {
     flex: 1,
-    paddingVertical: 8,
-    borderRadius: 8,
+    paddingVertical: 9,
+    borderRadius: radius.sm,
     alignItems: 'center',
   },
   segmentText: {
+    fontFamily: appFonts.semibold,
     fontSize: 12,
-    fontWeight: '700',
-    color: neoColors.muted,
+    fontWeight: '600',
   },
   footerRow: {
     flexDirection: 'row',
     gap: 10,
-    paddingTop: 12,
-    borderTopWidth: 2,
-    borderTopColor: neoColors.black,
+    paddingTop: 14,
+    borderTopWidth: 1,
     marginTop: 4,
   },
 });

@@ -9,11 +9,11 @@ import {
 } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useAppData } from '../context/AppDataContext';
+import { useTheme } from '../context/ThemeContext';
 import { supabase } from '../lib/supabase';
 import { Account } from '../types/database';
 import { formatNumberWithDots, parseRawNumber } from '../lib/formatters';
-import { neoColors } from '../theme/neo';
-import { NeoButton, NeoInput, NeoPickerField } from '../components/ui/NeoUI';
+import { NeoButton, NeoCard, NeoInput, NeoPickerField } from '../components/ui/NeoUI';
 
 export const AccountFormScreen: React.FC = () => {
   const navigation = useNavigation<any>();
@@ -21,6 +21,8 @@ export const AccountFormScreen: React.FC = () => {
   const editingAcc: Account | undefined = route.params?.account;
 
   const { session, refresh } = useAppData();
+  const { theme } = useTheme();
+  const { colors } = theme;
 
   const [accName, setAccName] = useState(editingAcc?.name || '');
   const [bankName, setBankName] = useState(editingAcc?.bank_name || '');
@@ -81,14 +83,14 @@ export const AccountFormScreen: React.FC = () => {
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      style={styles.container}
+      style={[styles.container, { backgroundColor: colors.bg }]}
     >
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.card}>
+        <NeoCard>
           <NeoInput
             label="Nama Rekening"
             placeholder="Contoh: BCA Utama / GoPay"
@@ -138,29 +140,20 @@ export const AccountFormScreen: React.FC = () => {
             />
             <NeoButton
               title={editingAcc ? 'Simpan' : 'Buat Rekening'}
-              variant="yellow"
+              variant="primary"
               onPress={handleSaveAccount}
               loading={saving}
               style={{ flex: 1.3 }}
             />
           </View>
-        </View>
+        </NeoCard>
       </ScrollView>
     </KeyboardAvoidingView>
   );
 };
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: neoColors.bg },
+  container: { flex: 1 },
   scrollContent: { padding: 16, paddingBottom: 36 },
-  card: {
-    backgroundColor: neoColors.card,
-    borderRadius: 16,
-    borderWidth: 2,
-    borderBottomWidth: 5,
-    borderRightWidth: 4,
-    borderColor: neoColors.black,
-    padding: 16,
-  },
   footerRow: { flexDirection: 'row', gap: 10, marginTop: 6 },
 });

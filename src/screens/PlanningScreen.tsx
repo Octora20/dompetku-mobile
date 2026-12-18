@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
   View,
   Text,
@@ -8,7 +8,7 @@ import {
   Alert,
   StyleSheet,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import {
   Plus,
@@ -18,8 +18,10 @@ import {
   Coins,
   Check,
   Calendar,
+  ChevronLeft,
 } from 'lucide-react-native';
 import { useAppData } from '../context/AppDataContext';
+import { useTheme } from '../context/ThemeContext';
 import { supabase } from '../lib/supabase';
 import { Obligation, SavingsGoal } from '../types/database';
 import {
@@ -27,8 +29,16 @@ import {
   formatDate,
   formatRupiah,
 } from '../lib/formatters';
-import { neoColors } from '../theme/neo';
-import { NeoBadge, NeoButton, NeoCard } from '../components/ui/NeoUI';
+import { appFonts, radius } from '../theme/glass';
+import {
+  BlurTargetView,
+  GlassBackdrop,
+  GlassBlurView,
+  NeoBadge,
+  NeoButton,
+  NeoCard,
+  ProgressiveEdgeBlur,
+} from '../components/ui/NeoUI';
 
 export const PlanningScreen: React.FC = () => {
   const navigation = useNavigation<any>();
@@ -40,6 +50,15 @@ export const PlanningScreen: React.FC = () => {
     refresh,
     refreshing,
   } = useAppData();
+  const { theme, getBlurTarget, registerBlurTarget } = useTheme();
+  const { colors } = theme;
+  const insets = useSafeAreaInsets();
+  const setBlurRef = useCallback(
+    (node: React.ComponentRef<typeof View> | null) => registerBlurTarget('Rencana', node),
+    [registerBlurTarget]
+  );
+  const blurTargetRef = getBlurTarget('Rencana');
+  const topHeaderHeight = insets.top + 118;
 
   const [tab, setTab] = useState<'obligations' | 'goals'>('obligations');
 
@@ -76,8 +95,6 @@ export const PlanningScreen: React.FC = () => {
     ]);
   }
 
-  async function handleDeletePlaceholder() {}
-
   function deleteGoal(goal: SavingsGoal) {
     if (!session?.user?.id) return;
     Alert.alert('Hapus Target', `Hapus target tabungan "${goal.name}"?`, [
@@ -99,65 +116,57 @@ export const PlanningScreen: React.FC = () => {
   }
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top']}>
-      {/* Header + Segmented Switcher */}
-      <View style={styles.headerBar}>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <View>
-            <Text style={styles.headerTitle}>Perencanaan Keuangan</Text>
-            <Text style={styles.headerSub}>Kelola tagihan, utang & target tabungan</Text>
-          </View>
-          <NeoButton
-            title={tab === 'obligations' ? 'Tagihan' : 'Target'}
-            variant="yellow"
-            compact
-            icon={<Plus size={14} color={neoColors.black} strokeWidth={3} />}
-            onPress={() =>
-              navigation.navigate('PlanningAction', {
-                mode: tab === 'obligations' ? 'addObligation' : 'addGoal',
-              })
-            }
+    <View style={[styles.safeArea, { backgroundColor: colors.bg }]}>
+      <BlurTargetView ref={setBlurRef} style={{ flex: 1 }}>
+        <View style={{ flex: 1, backgroundColor: colors.bg }}>
+          <GlassBackdrop />
+          <ScrollView
+        contentContainerStyle={{
+          padding: 16,
+          paddingTop: topHeaderHeight + 18,
+          paddingBottom: 112,
+          gap: 12,
+        }}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={refresh}
+            tintColor={colors.primary}
+            progressViewOffset={topHeaderHeight}
           />
-        </View>
-
-        <View style={styles.segmentRow}>
-          <TouchableOpacity
-            onPress={() => setTab('obligations')}
-            style={[styles.segBtn, tab === 'obligations' && styles.segActive]}
-          >
-            <Text style={styles.segText}>Tagihan & Utang</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            onPress={() => setTab('goals')}
-            style={[styles.segBtn, tab === 'goals' && styles.segActive]}
-          >
-            <Text style={styles.segText}>Target Tabungan</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
-
-      <ScrollView
-        contentContainerStyle={{ padding: 14, paddingBottom: 28, gap: 12 }}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}
+        }
       >
         {tab === 'obligations' ? (
           <>
             <View style={{ flexDirection: 'row', gap: 8 }}>
-              <NeoCard style={{ flex: 1, padding: 10 }}>
-                <Text style={styles.miniKicker}>SISA UTANG</Text>
-                <Text style={[styles.miniVal, { color: neoColors.rose }]} numberOfLines={1} adjustsFontSizeToFit>
+              <NeoCard style={{ flex: 1, padding: 12 }}>
+                <Text style={[styles.miniKicker, { color: colors.textMuted }]}>SISA UTANG</Text>
+                <Text
+                  style={[styles.miniVal, { color: colors.dangerText }]}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                >
                   {formatRupiah(totalDebt, isBalanceHidden)}
                 </Text>
               </NeoCard>
-              <NeoCard style={{ flex: 1, padding: 10 }}>
-                <Text style={styles.miniKicker}>CICILAN/BLN</Text>
-                <Text style={[styles.miniVal, { color: neoColors.indigo }]} numberOfLines={1} adjustsFontSizeToFit>
+              <NeoCard style={{ flex: 1, padding: 12 }}>
+                <Text style={[styles.miniKicker, { color: colors.textMuted }]}>CICILAN/BLN</Text>
+                <Text
+                  style={[styles.miniVal, { color: colors.expenseText }]}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                >
                   {formatRupiah(totalMonthly, isBalanceHidden)}
                 </Text>
               </NeoCard>
-              <NeoCard style={{ flex: 1, padding: 10 }}>
-                <Text style={styles.miniKicker}>PIUTANG</Text>
-                <Text style={[styles.miniVal, { color: neoColors.emerald }]} numberOfLines={1} adjustsFontSizeToFit>
+              <NeoCard style={{ flex: 1, padding: 12 }}>
+                <Text style={[styles.miniKicker, { color: colors.textMuted }]}>PIUTANG</Text>
+                <Text
+                  style={[styles.miniVal, { color: colors.incomeText }]}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                >
                   {formatRupiah(totalReceivable, isBalanceHidden)}
                 </Text>
               </NeoCard>
@@ -165,7 +174,7 @@ export const PlanningScreen: React.FC = () => {
 
             {obligations.length === 0 ? (
               <NeoCard style={{ padding: 28, alignItems: 'center' }}>
-                <Text style={{ fontSize: 13, fontWeight: '800', color: neoColors.muted }}>
+                <Text style={{ fontSize: 13, fontWeight: '600', color: colors.textMuted }}>
                   Belum ada tagihan atau utang tercatat.
                 </Text>
               </NeoCard>
@@ -181,9 +190,11 @@ export const PlanningScreen: React.FC = () => {
                   <NeoCard key={obl.id}>
                     <View style={styles.cardTop}>
                       <View style={{ flex: 1 }}>
-                        <Text style={styles.cardTitle}>{obl.name}</Text>
+                        <Text style={[styles.cardTitle, { color: colors.text }]}>{obl.name}</Text>
                         {obl.related_entity ? (
-                          <Text style={styles.cardSub}>{obl.related_entity}</Text>
+                          <Text style={[styles.cardSub, { color: colors.textMuted }]}>
+                            {obl.related_entity}
+                          </Text>
                         ) : null}
                       </View>
                       <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
@@ -199,38 +210,63 @@ export const PlanningScreen: React.FC = () => {
                               ? 'Piutang'
                               : 'Tagihan'
                           }
-                          bg={isPaid ? neoColors.emeraldBg : neoColors.yellowSoft}
+                          bg={isPaid ? colors.incomeSoft : colors.warningSoft}
+                          color={isPaid ? colors.incomeText : colors.warningText}
                         />
                         <TouchableOpacity
                           onPress={() => deleteObligation(obl)}
-                          style={[styles.iconBtn, { backgroundColor: neoColors.roseBg }]}
+                          style={[
+                            styles.iconBtn,
+                            {
+                              backgroundColor: colors.dangerSoft,
+                              borderColor: colors.danger,
+                            },
+                          ]}
                         >
-                          <Trash2 size={13} color="#881337" strokeWidth={2.5} />
+                          <Trash2 size={13} color={colors.dangerText} strokeWidth={2.2} />
                         </TouchableOpacity>
                       </View>
                     </View>
 
-                    <View style={{ marginTop: 10 }}>
-                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 }}>
-                        <Text style={{ fontSize: 11, fontWeight: '700', color: neoColors.muted }}>
-                          Terbayar: <Text style={{ color: neoColors.black, fontWeight: '900' }}>{formatRupiah(paid, isBalanceHidden)}</Text>
+                    <View style={{ marginTop: 12 }}>
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>
+                        <Text style={{ fontSize: 11, fontWeight: '500', color: colors.textSecondary }}>
+                          Terbayar:{' '}
+                          <Text style={{ color: colors.text, fontWeight: '700' }}>
+                            {formatRupiah(paid, isBalanceHidden)}
+                          </Text>
                         </Text>
-                        <Text style={{ fontSize: 11, fontWeight: '900', color: neoColors.black }}>{pct}%</Text>
+                        <Text style={{ fontSize: 11, fontWeight: '700', color: colors.text }}>
+                          {pct}%
+                        </Text>
                       </View>
-                      <View style={styles.progressTrack}>
+                      <View
+                        style={[
+                          styles.progressTrack,
+                          {
+                            backgroundColor: colors.surfaceSubtle,
+                            borderColor: colors.border,
+                          },
+                        ]}
+                      >
                         <View
                           style={[
                             styles.progressFill,
-                            { width: `${pct}%`, backgroundColor: isPaid ? '#34D399' : neoColors.yellow },
+                            {
+                              width: `${pct}%`,
+                              backgroundColor: isPaid ? colors.income : colors.primary,
+                            },
                           ]}
                         />
                       </View>
                     </View>
 
-                    <View style={styles.oblFooter}>
+                    <View style={[styles.oblFooter, { borderTopColor: colors.divider }]}>
                       <View>
-                        <Text style={{ fontSize: 10, fontWeight: '800', color: neoColors.muted }}>SISA TAGIHAN</Text>
-                        <Text style={{ fontSize: 15, fontWeight: '900', color: neoColors.black }}>
+                        <Text style={{ fontSize: 10, fontWeight: '700', color: colors.textMuted }}>
+                          SISA TAGIHAN
+                        </Text>
+                        <Text style={{ fontSize: 16, fontWeight: '800', color: colors.text, marginTop: 2 }}>
                           {formatRupiah(rem, isBalanceHidden)}
                         </Text>
                       </View>
@@ -242,9 +278,15 @@ export const PlanningScreen: React.FC = () => {
                               obligation: obl,
                             })
                           }
-                          style={styles.miniActionBtn}
+                          style={[
+                            styles.miniActionBtn,
+                            {
+                              backgroundColor: colors.surfaceSubtle,
+                              borderColor: colors.border,
+                            },
+                          ]}
                         >
-                          <History size={12} color={neoColors.black} strokeWidth={2.5} />
+                          <History size={13} color={colors.text} strokeWidth={2.2} />
                         </TouchableOpacity>
                         <TouchableOpacity
                           onPress={() =>
@@ -253,16 +295,22 @@ export const PlanningScreen: React.FC = () => {
                               obligation: obl,
                             })
                           }
-                          style={[styles.miniActionBtn, { backgroundColor: neoColors.amberBg }]}
+                          style={[
+                            styles.miniActionBtn,
+                            {
+                              backgroundColor: colors.warningSoft,
+                              borderColor: colors.warning,
+                            },
+                          ]}
                         >
-                          <Plus size={12} color={neoColors.black} strokeWidth={3} />
+                          <Plus size={13} color={colors.warningText} strokeWidth={2.5} />
                         </TouchableOpacity>
                         {!isPaid ? (
                           <NeoButton
                             title={obl.installment_amount > 0 ? 'Cicil' : 'Bayar'}
-                            variant="yellow"
+                            variant="primary"
                             compact
-                            icon={<Coins size={12} color={neoColors.black} strokeWidth={2.5} />}
+                            icon={<Coins size={12} color="#FFF" strokeWidth={2.4} />}
                             onPress={() =>
                               navigation.navigate('PlanningAction', {
                                 mode: 'payObligation',
@@ -273,8 +321,9 @@ export const PlanningScreen: React.FC = () => {
                         ) : (
                           <NeoBadge
                             label="Lunas"
-                            bg={neoColors.emeraldBg}
-                            icon={<Check size={11} color="#065F46" strokeWidth={3} />}
+                            bg={colors.incomeSoft}
+                            color={colors.incomeText}
+                            icon={<Check size={11} color={colors.incomeText} strokeWidth={2.5} />}
                           />
                         )}
                       </View>
@@ -288,7 +337,7 @@ export const PlanningScreen: React.FC = () => {
           <>
             {goals.length === 0 ? (
               <NeoCard style={{ padding: 28, alignItems: 'center' }}>
-                <Text style={{ fontSize: 13, fontWeight: '800', color: neoColors.muted }}>
+                <Text style={{ fontSize: 13, fontWeight: '600', color: colors.textMuted }}>
                   Belum ada target tabungan yang dibuat.
                 </Text>
               </NeoCard>
@@ -303,53 +352,80 @@ export const PlanningScreen: React.FC = () => {
                   <NeoCard key={g.id}>
                     <View style={styles.cardTop}>
                       <View style={{ flex: 1 }}>
-                        <Text style={styles.cardTitle}>{g.name}</Text>
+                        <Text style={[styles.cardTitle, { color: colors.text }]}>{g.name}</Text>
                         {g.target_date ? (
                           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 3 }}>
-                            <Calendar size={11} color={neoColors.muted} strokeWidth={2.5} />
-                            <Text style={styles.cardSub}>Target: {formatDate(g.target_date)}</Text>
+                            <Calendar size={11} color={colors.textMuted} strokeWidth={2.2} />
+                            <Text style={[styles.cardSub, { color: colors.textMuted }]}>
+                              Target: {formatDate(g.target_date)}
+                            </Text>
                           </View>
                         ) : null}
                       </View>
                       <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
                         <NeoBadge
                           label={isDone ? 'Tercapai' : `${pct}%`}
-                          bg={isDone ? neoColors.emeraldBg : neoColors.skyBg}
+                          bg={isDone ? colors.incomeSoft : colors.primarySoft}
+                          color={isDone ? colors.incomeText : colors.primary}
                         />
                         <TouchableOpacity
                           onPress={() => deleteGoal(g)}
-                          style={[styles.iconBtn, { backgroundColor: neoColors.roseBg }]}
+                          style={[
+                            styles.iconBtn,
+                            {
+                              backgroundColor: colors.dangerSoft,
+                              borderColor: colors.danger,
+                            },
+                          ]}
                         >
-                          <Trash2 size={13} color="#881337" strokeWidth={2.5} />
+                          <Trash2 size={13} color={colors.dangerText} strokeWidth={2.2} />
                         </TouchableOpacity>
                       </View>
                     </View>
 
-                    <View style={[styles.progressTrack, { marginTop: 10 }]}>
+                    <View
+                      style={[
+                        styles.progressTrack,
+                        {
+                          marginTop: 12,
+                          backgroundColor: colors.surfaceSubtle,
+                          borderColor: colors.border,
+                        },
+                      ]}
+                    >
                       <View
                         style={[
                           styles.progressFill,
-                          { width: `${Math.min(pct, 100)}%`, backgroundColor: isDone ? '#34D399' : neoColors.yellow },
+                          {
+                            width: `${Math.min(pct, 100)}%`,
+                            backgroundColor: isDone ? colors.income : colors.primary,
+                          },
                         ]}
                       />
                     </View>
 
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 }}>
-                      <Text style={{ fontSize: 11, fontWeight: '700', color: neoColors.muted }}>
-                        Terkumpul: <Text style={{ color: neoColors.black, fontWeight: '900' }}>{formatRupiah(curr, isBalanceHidden)}</Text>
+                      <Text style={{ fontSize: 11, fontWeight: '500', color: colors.textSecondary }}>
+                        Terkumpul:{' '}
+                        <Text style={{ color: colors.text, fontWeight: '700' }}>
+                          {formatRupiah(curr, isBalanceHidden)}
+                        </Text>
                       </Text>
-                      <Text style={{ fontSize: 11, fontWeight: '700', color: neoColors.muted }}>
-                        Target: <Text style={{ color: neoColors.black, fontWeight: '900' }}>{formatRupiah(target, isBalanceHidden)}</Text>
+                      <Text style={{ fontSize: 11, fontWeight: '500', color: colors.textSecondary }}>
+                        Target:{' '}
+                        <Text style={{ color: colors.text, fontWeight: '700' }}>
+                          {formatRupiah(target, isBalanceHidden)}
+                        </Text>
                       </Text>
                     </View>
 
-                    <View style={styles.goalActions}>
+                    <View style={[styles.goalActions, { borderTopColor: colors.divider }]}>
                       {curr > 0 ? (
                         <NeoButton
                           title="Tarik"
                           variant="danger"
                           compact
-                          icon={<Minus size={12} color="#881337" strokeWidth={3} />}
+                          icon={<Minus size={12} color={colors.dangerText} strokeWidth={2.6} />}
                           onPress={() =>
                             navigation.navigate('PlanningAction', {
                               mode: 'goalWithdraw',
@@ -361,9 +437,9 @@ export const PlanningScreen: React.FC = () => {
                       ) : null}
                       <NeoButton
                         title="Nabung"
-                        variant="yellow"
+                        variant="primary"
                         compact
-                        icon={<Plus size={12} color={neoColors.black} strokeWidth={3} />}
+                        icon={<Plus size={12} color="#FFF" strokeWidth={2.6} />}
                         onPress={() =>
                           navigation.navigate('PlanningAction', {
                             mode: 'goalDeposit',
@@ -379,118 +455,209 @@ export const PlanningScreen: React.FC = () => {
             )}
           </>
         )}
-      </ScrollView>
-    </SafeAreaView>
+        </ScrollView>
+        </View>
+      </BlurTargetView>
+
+      {/* Floating Header + Segmented Switcher with Gradient Fade */}
+      <View
+        pointerEvents="box-none"
+        style={[styles.topBarOverlay, { paddingTop: insets.top }]}
+      >
+        <ProgressiveEdgeBlur
+          position="top"
+          height={topHeaderHeight + 68}
+          blurTarget={blurTargetRef}
+        />
+        <View style={styles.headerBar}>
+          <View
+            style={[
+              styles.headerBubbleWrap,
+              {
+                borderColor: colors.navBorder,
+                ...theme.cardShadow,
+              },
+            ]}
+          >
+            <GlassBlurView
+              blurTarget={blurTargetRef}
+              borderRadius={radius.pill}
+              overlayColor={colors.navBg}
+              style={styles.headerBubble}
+            >
+              {navigation.canGoBack() ? (
+                <TouchableOpacity
+                  onPress={() => navigation.goBack()}
+                  hitSlop={8}
+                  style={{
+                    width: 32,
+                    height: 32,
+                    borderRadius: 16,
+                    backgroundColor: colors.surfaceSubtle,
+                    borderWidth: 1,
+                    borderColor: colors.border,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    marginRight: 10,
+                  }}
+                >
+                  <ChevronLeft size={18} color={colors.text} strokeWidth={2.4} />
+                </TouchableOpacity>
+              ) : null}
+              <View style={{ flex: 1, paddingRight: 10 }}>
+                <Text style={[styles.headerTitle, { color: colors.text }]} numberOfLines={1}>
+                  Perencanaan Keuangan
+                </Text>
+                <Text style={[styles.headerSub, { color: colors.textSecondary }]} numberOfLines={1}>
+                  Kelola tagihan, utang & target tabungan
+                </Text>
+              </View>
+              <NeoButton
+                title={tab === 'obligations' ? 'Tagihan' : 'Target'}
+                variant="primary"
+                compact
+                icon={<Plus size={14} color="#FFF" strokeWidth={2.6} />}
+                onPress={() =>
+                  navigation.navigate('PlanningAction', {
+                    mode: tab === 'obligations' ? 'addObligation' : 'addGoal',
+                  })
+                }
+              />
+            </GlassBlurView>
+          </View>
+
+          <View
+            style={[
+              styles.segmentRow,
+              {
+                backgroundColor: colors.surfaceSubtle,
+                borderColor: colors.border,
+              },
+            ]}
+          >
+            <TouchableOpacity
+              onPress={() => setTab('obligations')}
+              style={[
+                styles.segBtn,
+                tab === 'obligations' && {
+                  backgroundColor: colors.surfaceElevated,
+                  borderColor: colors.borderStrong,
+                  borderWidth: 1,
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.segText,
+                  { color: tab === 'obligations' ? colors.text : colors.textSecondary },
+                ]}
+              >
+                Tagihan & Utang
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => setTab('goals')}
+              style={[
+                styles.segBtn,
+                tab === 'goals' && {
+                  backgroundColor: colors.surfaceElevated,
+                  borderColor: colors.borderStrong,
+                  borderWidth: 1,
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.segText,
+                  { color: tab === 'goals' ? colors.text : colors.textSecondary },
+                ]}
+              >
+                Target Tabungan
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </View>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: neoColors.bg },
+  safeArea: { flex: 1 },
+  topBarOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 20,
+  },
   headerBar: {
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    backgroundColor: neoColors.card,
-    borderBottomWidth: 2,
-    borderBottomColor: neoColors.black,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
     gap: 10,
   },
-  headerTitle: { fontSize: 17, fontWeight: '900', color: neoColors.black },
-  headerSub: { fontSize: 11, fontWeight: '600', color: neoColors.muted },
+  headerBubbleWrap: {
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    overflow: 'hidden',
+  },
+  headerBubble: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingLeft: 16,
+    paddingRight: 10,
+    paddingVertical: 8,
+  },
+  headerTitle: { fontFamily: appFonts.extrabold, fontSize: 16, fontWeight: '800' },
+  headerSub: { fontFamily: appFonts.medium, fontSize: 11, fontWeight: '500', marginTop: 1 },
   segmentRow: {
     flexDirection: 'row',
-    backgroundColor: neoColors.bg,
-    borderWidth: 2,
-    borderColor: neoColors.black,
-    borderRadius: 10,
-    padding: 3,
+    borderWidth: 1,
+    borderRadius: radius.md,
+    padding: 4,
     gap: 4,
   },
-  segBtn: { flex: 1, paddingVertical: 8, borderRadius: 7, alignItems: 'center' },
-  segActive: {
-    backgroundColor: neoColors.yellow,
-    borderWidth: 1.5,
-    borderColor: neoColors.black,
-  },
-  segText: { fontSize: 12, fontWeight: '900', color: neoColors.black },
-  miniKicker: { fontSize: 9, fontWeight: '900', color: neoColors.muted },
-  miniVal: { fontSize: 13, fontWeight: '900', marginTop: 2 },
+  segBtn: { flex: 1, paddingVertical: 9, borderRadius: radius.sm, alignItems: 'center' },
+  segText: { fontFamily: appFonts.bold, fontSize: 12, fontWeight: '700' },
+  miniKicker: { fontFamily: appFonts.bold, fontSize: 9, fontWeight: '700', letterSpacing: 0.5 },
+  miniVal: { fontFamily: appFonts.extrabold, fontSize: 13, fontWeight: '800', marginTop: 3 },
   cardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 },
-  cardTitle: { fontSize: 15, fontWeight: '900', color: neoColors.black },
-  cardSub: { fontSize: 11, fontWeight: '700', color: neoColors.muted },
+  cardTitle: { fontFamily: appFonts.bold, fontSize: 15, fontWeight: '700' },
+  cardSub: { fontFamily: appFonts.medium, fontSize: 11, fontWeight: '500', marginTop: 2 },
   iconBtn: {
-    padding: 6,
-    borderRadius: 8,
-    borderWidth: 1.5,
-    borderColor: neoColors.black,
-    backgroundColor: neoColors.card,
+    padding: 7,
+    borderRadius: 10,
+    borderWidth: 1,
   },
   progressTrack: {
-    height: 12,
-    backgroundColor: neoColors.card,
+    height: 8,
     borderRadius: 99,
-    borderWidth: 2,
-    borderColor: neoColors.black,
-    padding: 1.5,
+    borderWidth: 1,
     overflow: 'hidden',
   },
   progressFill: {
     height: '100%',
     borderRadius: 99,
-    borderWidth: 1,
-    borderColor: neoColors.black,
   },
   oblFooter: {
-    marginTop: 12,
-    paddingTop: 10,
-    borderTopWidth: 2,
-    borderTopColor: 'rgba(0,0,0,0.1)',
+    marginTop: 14,
+    paddingTop: 12,
+    borderTopWidth: 1,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
   miniActionBtn: {
     padding: 8,
-    borderRadius: 8,
-    borderWidth: 1.5,
-    borderColor: neoColors.black,
-    backgroundColor: neoColors.card,
+    borderRadius: 10,
+    borderWidth: 1,
   },
   goalActions: {
     flexDirection: 'row',
     gap: 8,
-    marginTop: 12,
-    paddingTop: 10,
-    borderTopWidth: 2,
-    borderTopColor: 'rgba(0,0,0,0.1)',
-  },
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.68)', justifyContent: 'center', padding: 14 },
-  dialog: {
-    backgroundColor: neoColors.card,
-    borderRadius: 16,
-    borderWidth: 3,
-    borderBottomWidth: 7,
-    borderRightWidth: 6,
-    borderColor: neoColors.black,
-    overflow: 'hidden',
-    maxHeight: '88%',
-  },
-  dialogHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: 14,
-    backgroundColor: neoColors.amberSoft,
-    borderBottomWidth: 2,
-    borderBottomColor: neoColors.black,
-  },
-  dialogTitle: { fontSize: 13, fontWeight: '900', textTransform: 'uppercase', color: neoColors.black, flex: 1 },
-  closeBtn: { padding: 5, borderRadius: 8, borderWidth: 2, borderColor: neoColors.black, backgroundColor: neoColors.card },
-  histRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: 10,
-    borderBottomWidth: 1.5,
-    borderBottomColor: '#E2E8F0',
+    marginTop: 14,
+    paddingTop: 12,
+    borderTopWidth: 1,
   },
 });

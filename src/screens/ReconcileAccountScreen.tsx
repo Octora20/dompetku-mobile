@@ -11,6 +11,7 @@ import {
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { ArrowUpRight, ArrowDownRight, HelpCircle, Eye } from 'lucide-react-native';
 import { useAppData } from '../context/AppDataContext';
+import { useTheme } from '../context/ThemeContext';
 import { AccountingEngine, ReconciliationReason } from '../lib/accounting';
 import { Account } from '../types/database';
 import {
@@ -19,8 +20,8 @@ import {
   getTodayDateStr,
   parseRawNumber,
 } from '../lib/formatters';
-import { neoColors } from '../theme/neo';
-import { NeoButton, NeoInput, NeoPickerField } from '../components/ui/NeoUI';
+import { appFonts, radius } from '../theme/glass';
+import { NeoButton, NeoCard, NeoInput, NeoPickerField } from '../components/ui/NeoUI';
 import { getCategoryIconComponent } from '../lib/categoryIcons';
 
 export const ReconcileAccountScreen: React.FC = () => {
@@ -30,6 +31,8 @@ export const ReconcileAccountScreen: React.FC = () => {
 
   const { session, filteredAccounts, categories, isBalanceHidden, refresh } =
     useAppData();
+  const { theme } = useTheme();
+  const { colors } = theme;
 
   const [actualBalanceInput, setActualBalanceInput] = useState(
     reconcileAcc ? formatNumberWithDots(reconcileAcc.current_balance) : '0'
@@ -131,29 +134,45 @@ export const ReconcileAccountScreen: React.FC = () => {
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      style={styles.container}
+      style={[styles.container, { backgroundColor: colors.bg }]}
     >
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.card}>
-          <Text style={styles.subHeader}>
+        <NeoCard>
+          <Text style={[styles.subHeader, { color: colors.textSecondary }]}>
             {reconcileAcc?.name} • {reconcileAcc?.bank_name}
           </Text>
 
           {reconcileErr ? (
-            <View style={styles.errorBox}>
-              <Text style={styles.errorText}>{reconcileErr}</Text>
+            <View
+              style={[
+                styles.errorBox,
+                {
+                  backgroundColor: colors.dangerSoft,
+                  borderColor: colors.danger,
+                },
+              ]}
+            >
+              <Text style={[styles.errorText, { color: colors.dangerText }]}>{reconcileErr}</Text>
             </View>
           ) : null}
 
-          <View style={styles.recordedBox}>
-            <Text style={{ fontSize: 11, fontWeight: '700', color: '#334155' }}>
+          <View
+            style={[
+              styles.recordedBox,
+              {
+                backgroundColor: colors.surfaceSubtle,
+                borderColor: colors.border,
+              },
+            ]}
+          >
+            <Text style={{ fontSize: 12, fontWeight: '500', color: colors.textSecondary }}>
               Saldo Tercatat Saat Ini:
             </Text>
-            <Text style={{ fontSize: 16, fontWeight: '900', color: neoColors.black }}>
+            <Text style={{ fontSize: 16, fontWeight: '800', color: colors.text }}>
               {formatRupiah(recordedBal)}
             </Text>
           </View>
@@ -172,17 +191,23 @@ export const ReconcileAccountScreen: React.FC = () => {
               {
                 backgroundColor:
                   diff === 0
-                    ? neoColors.emeraldBg
+                    ? colors.incomeSoft
                     : diff < 0
-                    ? neoColors.roseBg
-                    : neoColors.skyBg,
+                    ? colors.dangerSoft
+                    : colors.primarySoft,
+                borderColor:
+                  diff === 0
+                    ? colors.income
+                    : diff < 0
+                    ? colors.danger
+                    : colors.primary,
               },
             ]}
           >
-            <Text style={{ fontSize: 11, fontWeight: '900', color: neoColors.black }}>
+            <Text style={{ fontSize: 11, fontWeight: '700', color: colors.text }}>
               Selisih (Nyata − Tercatat)
             </Text>
-            <Text style={{ fontSize: 13, fontWeight: '900', color: neoColors.black }}>
+            <Text style={{ fontSize: 13, fontWeight: '800', color: colors.text }}>
               {diff === 0
                 ? 'Rp0 (Sesuai)'
                 : `${diff > 0 ? '+' : '-'}${formatRupiah(Math.abs(diff))}`}
@@ -190,30 +215,35 @@ export const ReconcileAccountScreen: React.FC = () => {
           </View>
 
           {hasDiff ? (
-            <View style={{ marginTop: 12 }}>
-              <Text style={styles.sectionSubLabel}>PENYEBAB SELISIH SALDO</Text>
+            <View style={{ marginTop: 14 }}>
+              <Text style={[styles.sectionSubLabel, { color: colors.textMuted }]}>
+                PENYEBAB SELISIH SALDO
+              </Text>
               {(
                 [
                   {
                     key: 'forgotten_expense',
                     title: '1. Pengeluaran terlupakan',
                     desc: 'Dicatat sebagai Expense. Memengaruhi Total Pengeluaran, Net Cash Flow & saldo.',
-                    bg: neoColors.roseBg,
-                    icon: <ArrowUpRight size={14} color="#BE123C" strokeWidth={3} />,
+                    bg: colors.dangerSoft,
+                    border: colors.danger,
+                    icon: <ArrowUpRight size={14} color={colors.dangerText} strokeWidth={2.6} />,
                   },
                   {
                     key: 'forgotten_income',
                     title: '2. Pemasukan terlupakan',
                     desc: 'Dicatat sebagai Income. Memengaruhi Total Pemasukan, Net Cash Flow & saldo.',
-                    bg: neoColors.emeraldBg,
-                    icon: <ArrowDownRight size={14} color="#047857" strokeWidth={3} />,
+                    bg: colors.incomeSoft,
+                    border: colors.income,
+                    icon: <ArrowDownRight size={14} color={colors.incomeText} strokeWidth={2.6} />,
                   },
                   {
                     key: 'unknown_adjustment',
                     title: '3. Selisih tidak diketahui',
                     desc: 'Dicatat sebagai Adjustment. Tidak memengaruhi Cash Flow, tetap ubah Total Saldo.',
-                    bg: neoColors.amberBg,
-                    icon: <HelpCircle size={14} color={neoColors.amberText} strokeWidth={2.5} />,
+                    bg: colors.warningSoft,
+                    border: colors.warning,
+                    icon: <HelpCircle size={14} color={colors.warningText} strokeWidth={2.4} />,
                   },
                 ] as const
               ).map((opt) => {
@@ -227,19 +257,47 @@ export const ReconcileAccountScreen: React.FC = () => {
                       setCategoryId('');
                       setReconcileErr('');
                     }}
-                    style={[styles.reasonCard, selected && { backgroundColor: opt.bg }]}
+                    style={[
+                      styles.reasonCard,
+                      {
+                        backgroundColor: selected ? opt.bg : colors.surfaceSubtle,
+                        borderColor: selected ? opt.border : colors.border,
+                      },
+                    ]}
                   >
-                    <View style={styles.reasonIcon}>{opt.icon}</View>
+                    <View
+                      style={[
+                        styles.reasonIcon,
+                        {
+                          backgroundColor: colors.surfaceElevated,
+                          borderColor: colors.border,
+                        },
+                      ]}
+                    >
+                      {opt.icon}
+                    </View>
                     <View style={{ flex: 1 }}>
-                      <Text style={styles.reasonTitle}>{opt.title}</Text>
-                      <Text style={styles.reasonDesc}>{opt.desc}</Text>
+                      <Text style={[styles.reasonTitle, { color: colors.text }]}>
+                        {opt.title}
+                      </Text>
+                      <Text style={[styles.reasonDesc, { color: colors.textSecondary }]}>
+                        {opt.desc}
+                      </Text>
                     </View>
                   </TouchableOpacity>
                 );
               })}
 
               {isExpOrInc ? (
-                <View style={styles.detailBox}>
+                <View
+                  style={[
+                    styles.detailBox,
+                    {
+                      backgroundColor: colors.surfaceSubtle,
+                      borderColor: colors.border,
+                    },
+                  ]}
+                >
                   <NeoPickerField
                     label={`Kategori (${
                       reason === 'forgotten_expense' ? 'Pengeluaran' : 'Pemasukan'
@@ -259,7 +317,7 @@ export const ReconcileAccountScreen: React.FC = () => {
                         .map((c) => ({
                           value: c.id,
                           label: c.name,
-                          icon: getCategoryIconComponent(c.icon, 14),
+                          icon: getCategoryIconComponent(c.icon, 14, colors.text),
                         })),
                     ]}
                   />
@@ -298,7 +356,15 @@ export const ReconcileAccountScreen: React.FC = () => {
                   />
                 </View>
               ) : (
-                <View style={styles.detailBox}>
+                <View
+                  style={[
+                    styles.detailBox,
+                    {
+                      backgroundColor: colors.surfaceSubtle,
+                      borderColor: colors.border,
+                    },
+                  ]}
+                >
                   <NeoInput
                     label="Tanggal Penyesuaian"
                     value={txDate}
@@ -315,14 +381,26 @@ export const ReconcileAccountScreen: React.FC = () => {
                 </View>
               )}
 
-              <View style={styles.previewBox}>
+              <View
+                style={[
+                  styles.previewBox,
+                  {
+                    backgroundColor: colors.primarySoft,
+                    borderColor: colors.primary,
+                  },
+                ]}
+              >
                 <View style={styles.previewHeader}>
-                  <Eye size={13} color={neoColors.black} strokeWidth={2.5} />
-                  <Text style={styles.previewTitle}>PREVIEW DAMPAK REKONSILIASI</Text>
+                  <Eye size={13} color={colors.primary} strokeWidth={2.4} />
+                  <Text style={[styles.previewTitle, { color: colors.primary }]}>
+                    PREVIEW DAMPAK REKONSILIASI
+                  </Text>
                 </View>
                 <View style={styles.previewRow}>
-                  <Text style={styles.previewKey}>Tipe Pencatatan:</Text>
-                  <Text style={styles.previewVal}>
+                  <Text style={[styles.previewKey, { color: colors.textSecondary }]}>
+                    Tipe Pencatatan:
+                  </Text>
+                  <Text style={[styles.previewVal, { color: colors.text }]}>
                     {reason === 'forgotten_expense'
                       ? 'Expense'
                       : reason === 'forgotten_income'
@@ -331,15 +409,19 @@ export const ReconcileAccountScreen: React.FC = () => {
                   </Text>
                 </View>
                 <View style={styles.previewRow}>
-                  <Text style={styles.previewKey}>Saldo {targetAcc?.name}:</Text>
-                  <Text style={styles.previewVal}>
+                  <Text style={[styles.previewKey, { color: colors.textSecondary }]}>
+                    Saldo {targetAcc?.name}:
+                  </Text>
+                  <Text style={[styles.previewVal, { color: colors.text }]}>
                     {formatRupiah(Number(targetAcc?.current_balance || 0))} →{' '}
                     {formatRupiah(projectedBal)}
                   </Text>
                 </View>
                 <View style={styles.previewRow}>
-                  <Text style={styles.previewKey}>Net Cash Flow:</Text>
-                  <Text style={styles.previewVal}>
+                  <Text style={[styles.previewKey, { color: colors.textSecondary }]}>
+                    Net Cash Flow:
+                  </Text>
+                  <Text style={[styles.previewVal, { color: colors.text }]}>
                     {reason === 'forgotten_income'
                       ? `+${formatRupiah(parsedTxAmt)}`
                       : reason === 'forgotten_expense'
@@ -348,8 +430,10 @@ export const ReconcileAccountScreen: React.FC = () => {
                   </Text>
                 </View>
                 <View style={styles.previewRow}>
-                  <Text style={styles.previewKey}>Total Saldo Kas:</Text>
-                  <Text style={styles.previewVal}>
+                  <Text style={[styles.previewKey, { color: colors.textSecondary }]}>
+                    Total Saldo Kas:
+                  </Text>
+                  <Text style={[styles.previewVal, { color: colors.text }]}>
                     {balDelta >= 0 ? '+' : '-'}
                     {formatRupiah(Math.abs(balDelta))}
                   </Text>
@@ -367,52 +451,39 @@ export const ReconcileAccountScreen: React.FC = () => {
             />
             <NeoButton
               title={!hasDiff && reason === 'unknown_adjustment' ? 'Tutup' : 'Simpan'}
-              variant="yellow"
+              variant="primary"
               onPress={handleSubmitReconcile}
               loading={saving}
               style={{ flex: 1.3 }}
             />
           </View>
-        </View>
+        </NeoCard>
       </ScrollView>
     </KeyboardAvoidingView>
   );
 };
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: neoColors.bg },
+  container: { flex: 1 },
   scrollContent: { padding: 16, paddingBottom: 36 },
-  card: {
-    backgroundColor: neoColors.card,
-    borderRadius: 16,
-    borderWidth: 2,
-    borderBottomWidth: 5,
-    borderRightWidth: 4,
-    borderColor: neoColors.black,
-    padding: 16,
-  },
   subHeader: {
+    fontFamily: appFonts.semibold,
     fontSize: 12,
-    fontWeight: '800',
-    color: neoColors.muted,
+    fontWeight: '600',
     marginBottom: 12,
   },
   errorBox: {
-    padding: 10,
-    borderRadius: 10,
-    backgroundColor: neoColors.roseBg,
-    borderWidth: 2,
-    borderColor: neoColors.black,
-    marginBottom: 10,
+    padding: 12,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    marginBottom: 12,
   },
-  errorText: { fontSize: 12, fontWeight: '800', color: '#881337' },
+  errorText: { fontFamily: appFonts.semibold, fontSize: 12, fontWeight: '600' },
   recordedBox: {
     padding: 12,
-    borderRadius: 10,
-    backgroundColor: '#F8FAFC',
-    borderWidth: 2,
-    borderColor: neoColors.black,
-    marginBottom: 12,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    marginBottom: 14,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
@@ -421,55 +492,46 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    padding: 10,
-    borderRadius: 10,
-    borderWidth: 2,
-    borderColor: neoColors.black,
+    padding: 12,
+    borderRadius: radius.md,
+    borderWidth: 1,
   },
   sectionSubLabel: {
+    fontFamily: appFonts.bold,
     fontSize: 10,
-    fontWeight: '900',
-    color: neoColors.muted,
-    letterSpacing: 0.5,
+    fontWeight: '700',
+    letterSpacing: 0.6,
     marginBottom: 8,
   },
   reasonCard: {
     flexDirection: 'row',
     gap: 10,
-    padding: 10,
-    borderRadius: 10,
-    borderWidth: 2,
-    borderColor: neoColors.black,
-    backgroundColor: '#FFFFFF',
+    padding: 12,
+    borderRadius: radius.md,
+    borderWidth: 1,
     marginBottom: 8,
   },
   reasonIcon: {
-    width: 26,
-    height: 26,
-    borderRadius: 7,
-    backgroundColor: '#F8FAFC',
-    borderWidth: 1.5,
-    borderColor: neoColors.black,
+    width: 28,
+    height: 28,
+    borderRadius: 9,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  reasonTitle: { fontSize: 12, fontWeight: '900', color: neoColors.black },
-  reasonDesc: { fontSize: 10, fontWeight: '600', color: '#334155', marginTop: 2 },
+  reasonTitle: { fontFamily: appFonts.bold, fontSize: 12, fontWeight: '700' },
+  reasonDesc: { fontFamily: appFonts.regular, fontSize: 11, fontWeight: '400', marginTop: 2 },
   detailBox: {
     marginTop: 6,
     padding: 12,
-    borderRadius: 12,
-    backgroundColor: '#F8FAFC',
-    borderWidth: 2,
-    borderColor: neoColors.black,
+    borderRadius: radius.md,
+    borderWidth: 1,
   },
   previewBox: {
-    marginTop: 10,
-    padding: 12,
-    borderRadius: 12,
-    backgroundColor: neoColors.amberSoft,
-    borderWidth: 2,
-    borderColor: neoColors.black,
+    marginTop: 12,
+    padding: 14,
+    borderRadius: radius.md,
+    borderWidth: 1,
   },
   previewHeader: {
     flexDirection: 'row',
@@ -477,13 +539,13 @@ const styles = StyleSheet.create({
     gap: 6,
     marginBottom: 8,
   },
-  previewTitle: { fontSize: 10, fontWeight: '900', color: neoColors.black },
+  previewTitle: { fontFamily: appFonts.bold, fontSize: 10, fontWeight: '700', letterSpacing: 0.5 },
   previewRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     paddingVertical: 3,
   },
-  previewKey: { fontSize: 11, fontWeight: '700', color: '#334155' },
-  previewVal: { fontSize: 11, fontWeight: '900', color: neoColors.black },
-  footerRow: { flexDirection: 'row', gap: 10, marginTop: 14 },
+  previewKey: { fontFamily: appFonts.medium, fontSize: 11, fontWeight: '500' },
+  previewVal: { fontFamily: appFonts.bold, fontSize: 11, fontWeight: '700' },
+  footerRow: { flexDirection: 'row', gap: 10, marginTop: 16 },
 });

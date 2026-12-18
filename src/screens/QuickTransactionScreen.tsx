@@ -11,6 +11,7 @@ import {
 import { useNavigation } from '@react-navigation/native';
 import { AlertCircle } from 'lucide-react-native';
 import { useAppData } from '../context/AppDataContext';
+import { useTheme } from '../context/ThemeContext';
 import { AccountingEngine } from '../lib/accounting';
 import {
   formatNumberWithDots,
@@ -18,8 +19,8 @@ import {
   getTodayDateStr,
   parseRawNumber,
 } from '../lib/formatters';
-import { neoColors } from '../theme/neo';
-import { NeoButton, NeoInput, NeoPickerField } from '../components/ui/NeoUI';
+import { appFonts, radius } from '../theme/glass';
+import { NeoButton, NeoCard, NeoInput, NeoPickerField } from '../components/ui/NeoUI';
 import { getCategoryIconComponent } from '../lib/categoryIcons';
 
 export const QuickTransactionScreen: React.FC = () => {
@@ -33,6 +34,8 @@ export const QuickTransactionScreen: React.FC = () => {
     isBalanceHidden,
     refresh,
   } = useAppData();
+  const { theme } = useTheme();
+  const { colors } = theme;
 
   const [type, setType] = useState<'expense' | 'income' | 'transfer'>('expense');
   const [amount, setAmount] = useState('');
@@ -66,7 +69,7 @@ export const QuickTransactionScreen: React.FC = () => {
   const categoryOptions = filteredCategories.map((c) => ({
     value: c.id,
     label: c.name,
-    icon: getCategoryIconComponent(c.icon, 14),
+    icon: getCategoryIconComponent(c.icon, 14, colors.text),
   }));
 
   function resolveWorkspaceId(): string | undefined {
@@ -109,30 +112,52 @@ export const QuickTransactionScreen: React.FC = () => {
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      style={styles.container}
+      style={[styles.container, { backgroundColor: colors.bg }]}
     >
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.card}>
+        <NeoCard>
           {errorMsg ? (
-            <View style={styles.errorBox}>
-              <AlertCircle size={15} color="#881337" />
-              <Text style={styles.errorText}>{errorMsg}</Text>
+            <View
+              style={[
+                styles.errorBox,
+                {
+                  backgroundColor: colors.dangerSoft,
+                  borderColor: colors.danger,
+                },
+              ]}
+            >
+              <AlertCircle size={15} color={colors.dangerText} />
+              <Text style={[styles.errorText, { color: colors.dangerText }]}>{errorMsg}</Text>
             </View>
           ) : null}
 
-          <View style={styles.segmentWrap}>
+          <View
+            style={[
+              styles.segmentWrap,
+              {
+                backgroundColor: colors.surfaceSubtle,
+                borderColor: colors.border,
+              },
+            ]}
+          >
             {(['expense', 'income', 'transfer'] as const).map((t) => {
               const active = type === t;
               const activeBg =
                 t === 'expense'
-                  ? neoColors.roseBg
+                  ? colors.expenseSoft
                   : t === 'income'
-                  ? neoColors.emeraldBg
-                  : neoColors.yellow;
+                  ? colors.incomeSoft
+                  : colors.primarySoft;
+              const activeFg =
+                t === 'expense'
+                  ? colors.expenseText
+                  : t === 'income'
+                  ? colors.incomeText
+                  : colors.primary;
               const label =
                 t === 'expense'
                   ? 'Pengeluaran'
@@ -150,15 +175,16 @@ export const QuickTransactionScreen: React.FC = () => {
                     styles.segmentBtn,
                     active && {
                       backgroundColor: activeBg,
-                      borderWidth: 2,
-                      borderColor: neoColors.black,
+                      borderWidth: 1,
+                      borderColor: activeFg,
                     },
                   ]}
                 >
                   <Text
                     style={[
                       styles.segmentText,
-                      active && { fontWeight: '900', color: neoColors.black },
+                      { color: colors.textSecondary },
+                      active && { fontWeight: '700', color: activeFg },
                     ]}
                   >
                     {label}
@@ -243,73 +269,54 @@ export const QuickTransactionScreen: React.FC = () => {
             />
             <NeoButton
               title="Simpan Transaksi"
-              variant="yellow"
+              variant="primary"
               loading={loading}
               onPress={handleSubmit}
               style={{ flex: 1.5 }}
             />
           </View>
-        </View>
+        </NeoCard>
       </ScrollView>
     </KeyboardAvoidingView>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: neoColors.bg,
-  },
-  scrollContent: {
-    padding: 16,
-    paddingBottom: 36,
-  },
-  card: {
-    backgroundColor: neoColors.card,
-    borderRadius: 16,
-    borderWidth: 2,
-    borderBottomWidth: 5,
-    borderRightWidth: 4,
-    borderColor: neoColors.black,
-    padding: 16,
-  },
+  container: { flex: 1 },
+  scrollContent: { padding: 16, paddingBottom: 36 },
   errorBox: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    padding: 10,
-    borderRadius: 10,
-    backgroundColor: neoColors.roseBg,
-    borderWidth: 2,
-    borderColor: neoColors.black,
-    marginBottom: 12,
+    padding: 12,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    marginBottom: 14,
   },
   errorText: {
     flex: 1,
+    fontFamily: appFonts.semibold,
     fontSize: 12,
-    fontWeight: '800',
-    color: '#881337',
+    fontWeight: '600',
   },
   segmentWrap: {
     flexDirection: 'row',
-    backgroundColor: '#F1F5F9',
-    borderRadius: 12,
-    borderWidth: 2,
-    borderColor: neoColors.black,
+    borderRadius: radius.md,
+    borderWidth: 1,
     padding: 4,
     marginBottom: 14,
     gap: 4,
   },
   segmentBtn: {
     flex: 1,
-    paddingVertical: 8,
-    borderRadius: 8,
+    paddingVertical: 9,
+    borderRadius: radius.sm,
     alignItems: 'center',
   },
   segmentText: {
+    fontFamily: appFonts.semibold,
     fontSize: 12,
-    fontWeight: '700',
-    color: neoColors.muted,
+    fontWeight: '600',
   },
   footerRow: {
     flexDirection: 'row',

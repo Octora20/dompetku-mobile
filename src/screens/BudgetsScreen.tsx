@@ -11,13 +11,14 @@ import {
 import { useNavigation } from '@react-navigation/native';
 import { Plus, Edit3, Trash2 } from 'lucide-react-native';
 import { useAppData } from '../context/AppDataContext';
+import { useTheme } from '../context/ThemeContext';
 import { supabase } from '../lib/supabase';
 import {
   calculatePercentage,
   formatRupiah,
   getCurrentMonthKey,
 } from '../lib/formatters';
-import { neoColors } from '../theme/neo';
+import { appFonts } from '../theme/glass';
 import { NeoButton, NeoCard } from '../components/ui/NeoUI';
 
 export const BudgetsScreen: React.FC = () => {
@@ -30,6 +31,8 @@ export const BudgetsScreen: React.FC = () => {
     refresh,
     refreshing,
   } = useAppData();
+  const { theme } = useTheme();
+  const { colors } = theme;
 
   const monthKey = getCurrentMonthKey();
 
@@ -66,21 +69,23 @@ export const BudgetsScreen: React.FC = () => {
   }
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: colors.bg }]}>
       <ScrollView
-        contentContainerStyle={{ padding: 14, paddingBottom: 28, gap: 12 }}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}
+        contentContainerStyle={{ padding: 16, paddingBottom: 32, gap: 12 }}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.primary} />
+        }
       >
         <NeoButton
           title="Setel Anggaran Baru"
-          variant="yellow"
-          icon={<Plus size={15} color={neoColors.black} strokeWidth={3} />}
+          variant="primary"
+          icon={<Plus size={15} color="#FFF" strokeWidth={2.6} />}
           onPress={() => navigation.navigate('ModuleForm', { mode: 'budget' })}
         />
 
         {budgets.length === 0 ? (
           <NeoCard style={{ padding: 28, alignItems: 'center' }}>
-            <Text style={{ fontSize: 13, fontWeight: '800', color: neoColors.muted }}>
+            <Text style={{ fontSize: 13, fontWeight: '600', color: colors.textMuted }}>
               Belum ada anggaran bulanan yang disetel.
             </Text>
           </NeoCard>
@@ -92,44 +97,76 @@ export const BudgetsScreen: React.FC = () => {
             return (
               <NeoCard key={b.id}>
                 <View style={styles.rowBetween}>
-                  <Text style={styles.title}>{b.category?.name || 'Kategori'}</Text>
+                  <Text style={[styles.title, { color: colors.text }]}>
+                    {b.category?.name || 'Kategori'}
+                  </Text>
                   <View style={{ flexDirection: 'row', gap: 6 }}>
                     <TouchableOpacity
-                      onPress={() => navigation.navigate('ModuleForm', { mode: 'budget', budget: b })}
-                      style={styles.iconBtn}
+                      onPress={() =>
+                        navigation.navigate('ModuleForm', { mode: 'budget', budget: b })
+                      }
+                      style={[
+                        styles.iconBtn,
+                        {
+                          backgroundColor: colors.surfaceSubtle,
+                          borderColor: colors.border,
+                        },
+                      ]}
                     >
-                      <Edit3 size={13} color={neoColors.black} strokeWidth={2.5} />
+                      <Edit3 size={13} color={colors.text} strokeWidth={2.2} />
                     </TouchableOpacity>
                     <TouchableOpacity
                       onPress={() => handleDelete(b.id)}
-                      style={[styles.iconBtn, { backgroundColor: neoColors.roseBg }]}
+                      style={[
+                        styles.iconBtn,
+                        {
+                          backgroundColor: colors.dangerSoft,
+                          borderColor: colors.danger,
+                        },
+                      ]}
                     >
-                      <Trash2 size={13} color="#881337" strokeWidth={2.5} />
+                      <Trash2 size={13} color={colors.dangerText} strokeWidth={2.2} />
                     </TouchableOpacity>
                   </View>
                 </View>
 
-                <View style={styles.track}>
+                <View
+                  style={[
+                    styles.track,
+                    {
+                      backgroundColor: colors.surfaceSubtle,
+                      borderColor: colors.border,
+                    },
+                  ]}
+                >
                   <View
                     style={[
                       styles.fill,
                       {
                         width: `${Math.min(pct, 100)}%`,
-                        backgroundColor: isOver ? '#F43F5E' : neoColors.yellow,
+                        backgroundColor: isOver ? colors.danger : colors.primary,
                       },
                     ]}
                   />
                 </View>
 
-                <View style={[styles.rowBetween, { marginTop: 8 }]}>
-                  <Text style={styles.meta}>
+                <View style={[styles.rowBetween, { marginTop: 10 }]}>
+                  <Text style={[styles.meta, { color: colors.textSecondary }]}>
                     Terpakai:{' '}
-                    <Text style={{ color: isOver ? neoColors.rose : neoColors.black, fontWeight: '900' }}>
+                    <Text
+                      style={{
+                        color: isOver ? colors.dangerText : colors.text,
+                        fontWeight: '700',
+                      }}
+                    >
                       {formatRupiah(used, isBalanceHidden)}
                     </Text>
                   </Text>
-                  <Text style={styles.meta}>
-                    Batas: <Text style={{ color: neoColors.black, fontWeight: '900' }}>{formatRupiah(b.amount_limit, isBalanceHidden)}</Text>
+                  <Text style={[styles.meta, { color: colors.textSecondary }]}>
+                    Batas:{' '}
+                    <Text style={{ color: colors.text, fontWeight: '700' }}>
+                      {formatRupiah(b.amount_limit, isBalanceHidden)}
+                    </Text>
                   </Text>
                 </View>
               </NeoCard>
@@ -142,41 +179,17 @@ export const BudgetsScreen: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: neoColors.bg },
+  container: { flex: 1 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  title: { fontSize: 15, fontWeight: '900', color: neoColors.black },
-  meta: { fontSize: 11, fontWeight: '700', color: neoColors.muted },
-  iconBtn: { padding: 6, borderRadius: 8, borderWidth: 1.5, borderColor: neoColors.black, backgroundColor: neoColors.card },
+  title: { fontFamily: appFonts.bold, fontSize: 15, fontWeight: '700' },
+  meta: { fontFamily: appFonts.medium, fontSize: 11, fontWeight: '500' },
+  iconBtn: { padding: 7, borderRadius: 10, borderWidth: 1 },
   track: {
-    height: 12,
-    backgroundColor: neoColors.card,
+    height: 8,
     borderRadius: 99,
-    borderWidth: 2,
-    borderColor: neoColors.black,
-    padding: 1.5,
-    marginTop: 10,
+    borderWidth: 1,
+    marginTop: 12,
     overflow: 'hidden',
   },
-  fill: { height: '100%', borderRadius: 99, borderWidth: 1, borderColor: neoColors.black },
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.68)', justifyContent: 'center', padding: 14 },
-  dialog: {
-    backgroundColor: neoColors.card,
-    borderRadius: 16,
-    borderWidth: 3,
-    borderBottomWidth: 7,
-    borderRightWidth: 6,
-    borderColor: neoColors.black,
-    overflow: 'hidden',
-  },
-  dialogHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: 14,
-    backgroundColor: neoColors.amberSoft,
-    borderBottomWidth: 2,
-    borderBottomColor: neoColors.black,
-  },
-  dialogTitle: { fontSize: 14, fontWeight: '900', textTransform: 'uppercase', color: neoColors.black },
-  closeBtn: { padding: 5, borderRadius: 8, borderWidth: 2, borderColor: neoColors.black, backgroundColor: neoColors.card },
+  fill: { height: '100%', borderRadius: 99 },
 });

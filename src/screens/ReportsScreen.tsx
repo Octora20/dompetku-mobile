@@ -8,12 +8,16 @@ import {
   StyleSheet,
 } from 'react-native';
 import { useAppData } from '../context/AppDataContext';
+import { useTheme } from '../context/ThemeContext';
 import { formatDate, formatRupiah, getCurrentMonthKey } from '../lib/formatters';
-import { neoColors } from '../theme/neo';
+import { appFonts, radius } from '../theme/glass';
 import { NeoBadge, NeoCard } from '../components/ui/NeoUI';
 
 export const ReportsScreen: React.FC = () => {
   const { filteredTransactions, isBalanceHidden, refresh, refreshing } = useAppData();
+  const { theme } = useTheme();
+  const { colors } = theme;
+
   const [period, setPeriod] = useState<'this_month' | 'last_month' | 'all'>('this_month');
 
   const now = new Date();
@@ -60,12 +64,22 @@ export const ReportsScreen: React.FC = () => {
 
   return (
     <ScrollView
-      style={styles.container}
-      contentContainerStyle={{ padding: 14, paddingBottom: 28, gap: 12 }}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}
+      style={[styles.container, { backgroundColor: colors.bg }]}
+      contentContainerStyle={{ padding: 16, paddingBottom: 32, gap: 12 }}
+      refreshControl={
+        <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.primary} />
+      }
     >
       {/* Period Selector */}
-      <View style={styles.periodRow}>
+      <View
+        style={[
+          styles.periodRow,
+          {
+            backgroundColor: colors.surfaceSubtle,
+            borderColor: colors.border,
+          },
+        ]}
+      >
         {(
           [
             { key: 'this_month', label: 'Bulan Ini' },
@@ -78,9 +92,23 @@ export const ReportsScreen: React.FC = () => {
             <TouchableOpacity
               key={p.key}
               onPress={() => setPeriod(p.key)}
-              style={[styles.periodBtn, active && styles.periodBtnActive]}
+              style={[
+                styles.periodBtn,
+                active && {
+                  backgroundColor: colors.surfaceElevated,
+                  borderWidth: 1,
+                  borderColor: colors.borderStrong,
+                },
+              ]}
             >
-              <Text style={styles.periodText}>{p.label}</Text>
+              <Text
+                style={[
+                  styles.periodText,
+                  { color: active ? colors.text : colors.textSecondary },
+                ]}
+              >
+                {p.label}
+              </Text>
             </TouchableOpacity>
           );
         })}
@@ -89,27 +117,37 @@ export const ReportsScreen: React.FC = () => {
       {/* Summary Grid */}
       <View style={{ flexDirection: 'row', gap: 10 }}>
         <NeoCard style={{ flex: 1 }}>
-          <Text style={styles.kicker}>TOTAL PEMASUKAN</Text>
-          <Text style={[styles.bigVal, { color: neoColors.emerald }]} numberOfLines={1} adjustsFontSizeToFit>
+          <Text style={[styles.kicker, { color: colors.textMuted }]}>TOTAL PEMASUKAN</Text>
+          <Text
+            style={[styles.bigVal, { color: colors.incomeText }]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+          >
             {formatRupiah(totalIncome, isBalanceHidden)}
           </Text>
         </NeoCard>
         <NeoCard style={{ flex: 1 }}>
-          <Text style={styles.kicker}>TOTAL PENGELUARAN</Text>
-          <Text style={[styles.bigVal, { color: neoColors.rose }]} numberOfLines={1} adjustsFontSizeToFit>
+          <Text style={[styles.kicker, { color: colors.textMuted }]}>TOTAL PENGELUARAN</Text>
+          <Text
+            style={[styles.bigVal, { color: colors.expenseText }]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+          >
             {formatRupiah(totalExpense, isBalanceHidden)}
           </Text>
         </NeoCard>
       </View>
 
-      <NeoCard bg={neoColors.amberSoft}>
+      <NeoCard>
         <View style={styles.rowBetween}>
           <View>
-            <Text style={styles.kicker}>NET SAVINGS (ARUS KAS BERSIH)</Text>
+            <Text style={[styles.kicker, { color: colors.textMuted }]}>
+              NET SAVINGS (ARUS KAS BERSIH)
+            </Text>
             <Text
               style={[
                 styles.bigVal,
-                { color: netSavings >= 0 ? neoColors.emerald : neoColors.rose },
+                { color: netSavings >= 0 ? colors.incomeText : colors.dangerText },
               ]}
             >
               {netSavings >= 0 ? '+' : ''}
@@ -118,35 +156,51 @@ export const ReportsScreen: React.FC = () => {
           </View>
           <NeoBadge
             label={`Rasio: ${savingsRate}%`}
-            bg={savingsRate >= 20 ? neoColors.emeraldBg : neoColors.yellowSoft}
+            bg={savingsRate >= 20 ? colors.incomeSoft : colors.warningSoft}
+            color={savingsRate >= 20 ? colors.incomeText : colors.warningText}
           />
         </View>
       </NeoCard>
 
       {/* Expense by Category */}
       <NeoCard>
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>PENGELUARAN PER KATEGORI</Text>
-          <NeoBadge label={`${categoryList.length} Kategori`} bg="#F1F5F9" />
+        <View style={[styles.sectionHeader, { borderBottomColor: colors.divider }]}>
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>
+            PENGELUARAN PER KATEGORI
+          </Text>
+          <NeoBadge
+            label={`${categoryList.length} Kategori`}
+            bg={colors.surfaceSubtle}
+            color={colors.textSecondary}
+          />
         </View>
         {categoryList.length === 0 ? (
-          <Text style={styles.emptyText}>Belum ada pengeluaran pada periode ini.</Text>
+          <Text style={[styles.emptyText, { color: colors.textMuted }]}>
+            Belum ada pengeluaran pada periode ini.
+          </Text>
         ) : (
-          <View style={{ gap: 10, marginTop: 10 }}>
+          <View style={{ gap: 12, marginTop: 12 }}>
             {categoryList.map(([name, val]) => {
               const pct = totalExpense > 0 ? Math.round((val / totalExpense) * 100) : 0;
               return (
-                <View key={name} style={{ gap: 4 }}>
+                <View key={name} style={{ gap: 5 }}>
                   <View style={styles.rowBetween}>
-                    <Text style={{ fontSize: 12, fontWeight: '800', color: neoColors.black }}>
+                    <Text style={{ fontSize: 12, fontWeight: '600', color: colors.text }}>
                       {name} ({pct}%)
                     </Text>
-                    <Text style={{ fontSize: 12, fontWeight: '900', color: neoColors.black }}>
+                    <Text style={{ fontSize: 12, fontWeight: '700', color: colors.text }}>
                       {formatRupiah(val, isBalanceHidden)}
                     </Text>
                   </View>
-                  <View style={styles.track}>
-                    <View style={[styles.fill, { width: `${pct}%`, backgroundColor: neoColors.indigo }]} />
+                  <View
+                    style={[
+                      styles.track,
+                      { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
+                    ]}
+                  >
+                    <View
+                      style={[styles.fill, { width: `${pct}%`, backgroundColor: colors.primary }]}
+                    />
                   </View>
                 </View>
               );
@@ -157,28 +211,37 @@ export const ReportsScreen: React.FC = () => {
 
       {/* Expense by Account */}
       <NeoCard>
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>BEBAN PER REKENING</Text>
-          <NeoBadge label="Arus Keluar" bg={neoColors.roseBg} />
+        <View style={[styles.sectionHeader, { borderBottomColor: colors.divider }]}>
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>BEBAN PER REKENING</Text>
+          <NeoBadge label="Arus Keluar" bg={colors.expenseSoft} color={colors.expenseText} />
         </View>
         {accountList.length === 0 ? (
-          <Text style={styles.emptyText}>Belum ada mutasi rekening pada periode ini.</Text>
+          <Text style={[styles.emptyText, { color: colors.textMuted }]}>
+            Belum ada mutasi rekening pada periode ini.
+          </Text>
         ) : (
-          <View style={{ gap: 10, marginTop: 10 }}>
+          <View style={{ gap: 12, marginTop: 12 }}>
             {accountList.map(([name, val]) => {
               const pct = totalExpense > 0 ? Math.round((val / totalExpense) * 100) : 0;
               return (
-                <View key={name} style={{ gap: 4 }}>
+                <View key={name} style={{ gap: 5 }}>
                   <View style={styles.rowBetween}>
-                    <Text style={{ fontSize: 12, fontWeight: '800', color: neoColors.black }}>
+                    <Text style={{ fontSize: 12, fontWeight: '600', color: colors.text }}>
                       {name} ({pct}%)
                     </Text>
-                    <Text style={{ fontSize: 12, fontWeight: '900', color: neoColors.rose }}>
+                    <Text style={{ fontSize: 12, fontWeight: '700', color: colors.expenseText }}>
                       {formatRupiah(val, isBalanceHidden)}
                     </Text>
                   </View>
-                  <View style={styles.track}>
-                    <View style={[styles.fill, { width: `${pct}%`, backgroundColor: '#F43F5E' }]} />
+                  <View
+                    style={[
+                      styles.track,
+                      { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
+                    ]}
+                  >
+                    <View
+                      style={[styles.fill, { width: `${pct}%`, backgroundColor: colors.expense }]}
+                    />
                   </View>
                 </View>
               );
@@ -189,35 +252,63 @@ export const ReportsScreen: React.FC = () => {
 
       {/* Laporan Penyesuaian Saldo (Adjustment) */}
       <NeoCard>
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>LAPORAN PENYESUAIAN SALDO</Text>
-          <NeoBadge label={`${adjustmentTxs.length} Catatan`} bg={neoColors.amberBg} />
+        <View style={[styles.sectionHeader, { borderBottomColor: colors.divider }]}>
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>
+            LAPORAN PENYESUAIAN SALDO
+          </Text>
+          <NeoBadge
+            label={`${adjustmentTxs.length} Catatan`}
+            bg={colors.warningSoft}
+            color={colors.warningText}
+          />
         </View>
-        <Text style={{ fontSize: 11, fontWeight: '600', color: neoColors.muted, marginTop: 6 }}>
+        <Text style={{ fontSize: 11, fontWeight: '500', color: colors.textMuted, marginTop: 8 }}>
           Tidak memengaruhi Total Pemasukan, Pengeluaran, maupun Net Cash Flow.
         </Text>
         {adjustmentTxs.length === 0 ? (
-          <Text style={styles.emptyText}>Belum ada catatan penyesuaian saldo pada periode ini.</Text>
+          <Text style={[styles.emptyText, { color: colors.textMuted }]}>
+            Belum ada catatan penyesuaian saldo pada periode ini.
+          </Text>
         ) : (
           <View style={{ gap: 8, marginTop: 10 }}>
             {adjustmentTxs.map((tx) => {
               const isPlus = tx.tags?.includes('surplus') || tx.description?.includes('(+');
               const isMinus = tx.tags?.includes('defisit') || tx.description?.includes('(-');
               return (
-                <View key={tx.id} style={styles.adjRow}>
+                <View
+                  key={tx.id}
+                  style={[
+                    styles.adjRow,
+                    {
+                      backgroundColor: colors.surfaceSubtle,
+                      borderColor: colors.border,
+                    },
+                  ]}
+                >
                   <View style={{ flex: 1, paddingRight: 8 }}>
-                    <Text style={{ fontSize: 11, fontWeight: '800', color: neoColors.muted }}>
+                    <Text style={{ fontSize: 11, fontWeight: '600', color: colors.textMuted }}>
                       {formatDate(tx.date)} • {tx.source_account?.name || '-'}
                     </Text>
-                    <Text style={{ fontSize: 12, fontWeight: '900', color: neoColors.black, marginTop: 2 }}>
+                    <Text
+                      style={{
+                        fontSize: 13,
+                        fontWeight: '700',
+                        color: colors.text,
+                        marginTop: 2,
+                      }}
+                    >
                       {tx.description}
                     </Text>
                   </View>
                   <Text
                     style={{
                       fontSize: 13,
-                      fontWeight: '900',
-                      color: isPlus ? neoColors.emerald : isMinus ? neoColors.rose : neoColors.amberText,
+                      fontWeight: '800',
+                      color: isPlus
+                        ? colors.incomeText
+                        : isMinus
+                        ? colors.dangerText
+                        : colors.warningText,
                     }}
                   >
                     {isPlus ? '+' : isMinus ? '-' : '± '}
@@ -234,53 +325,40 @@ export const ReportsScreen: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: neoColors.bg },
+  container: { flex: 1 },
   periodRow: {
     flexDirection: 'row',
-    backgroundColor: neoColors.card,
-    borderWidth: 2,
-    borderColor: neoColors.black,
-    borderRadius: 12,
+    borderWidth: 1,
+    borderRadius: radius.md,
     padding: 4,
     gap: 4,
   },
-  periodBtn: { flex: 1, paddingVertical: 8, borderRadius: 8, alignItems: 'center' },
-  periodBtnActive: {
-    backgroundColor: neoColors.yellow,
-    borderWidth: 1.5,
-    borderColor: neoColors.black,
-  },
-  periodText: { fontSize: 12, fontWeight: '900', color: neoColors.black },
-  kicker: { fontSize: 10, fontWeight: '900', color: neoColors.muted },
-  bigVal: { fontSize: 17, fontWeight: '900', marginTop: 3 },
+  periodBtn: { flex: 1, paddingVertical: 9, borderRadius: radius.sm, alignItems: 'center' },
+  periodText: { fontFamily: appFonts.bold, fontSize: 12, fontWeight: '700' },
+  kicker: { fontFamily: appFonts.bold, fontSize: 10, fontWeight: '700', letterSpacing: 0.5 },
+  bigVal: { fontFamily: appFonts.black, fontSize: 18, fontWeight: '900', marginTop: 4 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   sectionHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingBottom: 8,
-    borderBottomWidth: 2,
-    borderBottomColor: neoColors.black,
+    paddingBottom: 10,
+    borderBottomWidth: 1,
   },
-  sectionTitle: { fontSize: 12, fontWeight: '900', color: neoColors.black },
-  emptyText: { textAlign: 'center', paddingVertical: 18, fontSize: 12, fontWeight: '700', color: neoColors.muted },
+  sectionTitle: { fontFamily: appFonts.bold, fontSize: 12, fontWeight: '700', letterSpacing: 0.5 },
+  emptyText: { textAlign: 'center', paddingVertical: 18, fontSize: 12, fontWeight: '600' },
   track: {
-    height: 10,
-    backgroundColor: neoColors.bg,
+    height: 8,
     borderRadius: 99,
-    borderWidth: 1.5,
-    borderColor: neoColors.black,
+    borderWidth: 1,
     overflow: 'hidden',
   },
-  fill: { height: '100%' },
+  fill: { height: '100%', borderRadius: 99 },
   adjRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: 10,
-    borderRadius: 10,
-    borderWidth: 1.5,
-    borderColor: neoColors.black,
-    backgroundColor: neoColors.amberSoft,
+    padding: 12,
+    borderRadius: radius.md,
+    borderWidth: 1,
   },
 });
