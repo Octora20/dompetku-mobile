@@ -36,9 +36,9 @@ export const EdgeGradientFade: React.FC<{
   const { colors, isDark } = theme;
   const bg = colors.bg;
   const gradId = position === 'top' ? 'edgeFadeTop' : 'edgeFadeBottom';
-  const maxOp = isDark ? '0.88' : '0.85';
-  const midOp1 = isDark ? '0.58' : '0.55';
-  const midOp2 = isDark ? '0.24' : '0.22';
+  const maxOp = isDark ? '0.78' : '0.72';
+  const midOp1 = isDark ? '0.42' : '0.36';
+  const midOp2 = isDark ? '0.12' : '0.10';
 
   return (
     <View
@@ -108,6 +108,7 @@ export const GlassBlurView: React.FC<{
   // 1) Let BlurView commit blurTargetId to native ExpoBlurView while blurMethod is 'none'
   // 2) Flip blurMethod 'none' -> 'dimezisBlurView' on next frame so native ExpoBlurView
   //    calls configureBlurView() + applyTint() + setBlurEnabled(true) + setBlurRadius()
+  // Note: Android BlurView enforces 0 < (intensity / blurReductionFactor) <= 25.
   useEffect(() => {
     setBlurEnabled(false);
     if (!targetNode || Platform.OS !== 'android') return;
@@ -115,17 +116,23 @@ export const GlassBlurView: React.FC<{
       setBlurEnabled(true);
     });
     return () => cancelAnimationFrame(raf);
-  }, [targetNode, theme.mode]);
+  }, [targetNode]);
 
   const effectiveIntensity = intensity ?? theme.navBlurIntensity;
+  const safeReduction =
+    Platform.OS === 'android'
+      ? Math.max(blurReductionFactor, effectiveIntensity / 24)
+      : blurReductionFactor;
 
   return (
     <BlurView
       tint={theme.blurTint}
       intensity={effectiveIntensity}
-      blurReductionFactor={blurReductionFactor}
+      blurReductionFactor={safeReduction}
       blurMethod={Platform.OS === 'android' ? (blurEnabled ? 'dimezisBlurView' : 'none') : undefined}
-      blurTarget={blurTarget}
+      blurTarget={
+        targetNode && (Platform.OS !== 'android' || blurEnabled) ? blurTarget : undefined
+      }
       style={[{ borderRadius, overflow: 'hidden' }, style]}
     >
       {overlayColor ? (
@@ -145,7 +152,7 @@ export const GlassBackdrop: React.FC = () => {
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}>
         <Defs>
-          <RadialGradient id="glow1" cx="85%" cy="10%" rx="55%" ry="35%">
+          <RadialGradient id="glow1" cx="50%" cy="12%" rx="65%" ry="35%">
             <Stop
               offset="0%"
               stopColor={isDark ? '#3B82F6' : '#60A5FA'}
@@ -153,7 +160,7 @@ export const GlassBackdrop: React.FC = () => {
             />
             <Stop offset="100%" stopColor={isDark ? '#050507' : '#EEF2F8'} stopOpacity="0" />
           </RadialGradient>
-          <RadialGradient id="glow2" cx="12%" cy="48%" rx="50%" ry="32%">
+          <RadialGradient id="glow2" cx="50%" cy="50%" rx="65%" ry="35%">
             <Stop
               offset="0%"
               stopColor={isDark ? '#10B981' : '#38BDF8'}
@@ -161,7 +168,7 @@ export const GlassBackdrop: React.FC = () => {
             />
             <Stop offset="100%" stopColor={isDark ? '#050507' : '#EEF2F8'} stopOpacity="0" />
           </RadialGradient>
-          <RadialGradient id="glow3" cx="82%" cy="85%" rx="50%" ry="30%">
+          <RadialGradient id="glow3" cx="50%" cy="88%" rx="65%" ry="35%">
             <Stop
               offset="0%"
               stopColor={isDark ? '#8B5CF6' : '#A78BFA'}
@@ -224,7 +231,7 @@ export const NeoCard: React.FC<{
         <BlurView
           tint={theme.blurTint}
           intensity={theme.blurIntensity}
-          blurReductionFactor={2.5}
+          blurReductionFactor={4}
           style={paddingStyle}
         >
           {children}
@@ -380,7 +387,9 @@ export const NeoInput: React.FC<
   }
 > = ({ label, containerStyle, prefix, style, ...props }) => {
   const { theme } = useTheme();
-  const { colors } = theme;
+  const { colors, isDark } = theme;
+  const inputBg = isDark ? 'rgba(255, 255, 255, 0.055)' : 'rgba(15, 23, 42, 0.045)';
+  const inputBorder = isDark ? 'rgba(255, 255, 255, 0.09)' : 'rgba(15, 23, 42, 0.07)';
 
   return (
     <View style={[{ marginBottom: 14 }, containerStyle]}>
@@ -405,10 +414,10 @@ export const NeoInput: React.FC<
             flexDirection: 'row',
             alignItems: 'center',
             height: 46,
-            backgroundColor: colors.surfaceSubtle,
+            backgroundColor: inputBg,
             borderRadius: radius.md,
             borderWidth: 1,
-            borderColor: colors.border,
+            borderColor: inputBorder,
             overflow: 'hidden',
           }}
         >
@@ -416,9 +425,9 @@ export const NeoInput: React.FC<
             style={{
               height: '100%',
               paddingHorizontal: 14,
-              backgroundColor: colors.surfaceElevated,
+              backgroundColor: isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(15, 23, 42, 0.06)',
               borderRightWidth: 1,
-              borderRightColor: colors.border,
+              borderRightColor: inputBorder,
               justifyContent: 'center',
             }}
           >
@@ -456,10 +465,10 @@ export const NeoInput: React.FC<
           style={[
             {
               height: 46,
-              backgroundColor: colors.surfaceSubtle,
+              backgroundColor: inputBg,
               borderRadius: radius.md,
               borderWidth: 1,
-              borderColor: colors.border,
+              borderColor: inputBorder,
               paddingHorizontal: 14,
               fontFamily: appFonts.semibold,
               fontSize: 13,
@@ -501,7 +510,9 @@ export const NeoPickerField: React.FC<{
   containerStyle,
 }) => {
   const { theme } = useTheme();
-  const { colors } = theme;
+  const { colors, isDark } = theme;
+  const triggerBg = isDark ? 'rgba(255, 255, 255, 0.055)' : 'rgba(15, 23, 42, 0.045)';
+  const triggerBorder = isDark ? 'rgba(255, 255, 255, 0.09)' : 'rgba(15, 23, 42, 0.07)';
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
 
@@ -540,10 +551,10 @@ export const NeoPickerField: React.FC<{
         }}
         style={{
           height: 46,
-          backgroundColor: colors.surfaceSubtle,
+          backgroundColor: triggerBg,
           borderRadius: radius.md,
           borderWidth: 1,
-          borderColor: open ? colors.primary : colors.border,
+          borderColor: open ? colors.primary : triggerBorder,
           paddingHorizontal: 14,
           flexDirection: 'row',
           alignItems: 'center',

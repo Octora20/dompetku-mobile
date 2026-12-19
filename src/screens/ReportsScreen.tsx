@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
   View,
   Text,
@@ -7,16 +7,34 @@ import {
   TouchableOpacity,
   StyleSheet,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useNavigation } from '@react-navigation/native';
+import { ChevronLeft } from 'lucide-react-native';
 import { useAppData } from '../context/AppDataContext';
 import { useTheme } from '../context/ThemeContext';
 import { formatDate, formatRupiah, getCurrentMonthKey } from '../lib/formatters';
 import { appFonts, radius } from '../theme/glass';
-import { NeoBadge, NeoCard } from '../components/ui/NeoUI';
+import {
+  BlurTargetView,
+  GlassBackdrop,
+  GlassBlurView,
+  NeoBadge,
+  NeoCard,
+  ProgressiveEdgeBlur,
+} from '../components/ui/NeoUI';
 
 export const ReportsScreen: React.FC = () => {
+  const navigation = useNavigation<any>();
   const { filteredTransactions, isBalanceHidden, refresh, refreshing } = useAppData();
-  const { theme } = useTheme();
+  const { theme, getBlurTarget, registerBlurTarget } = useTheme();
   const { colors } = theme;
+  const insets = useSafeAreaInsets();
+  const setBlurRef = useCallback(
+    (node: React.ComponentRef<typeof View> | null) => registerBlurTarget('Reports', node),
+    [registerBlurTarget]
+  );
+  const blurTargetRef = getBlurTarget('Reports');
+  const topHeaderHeight = insets.top + 118;
 
   const [period, setPeriod] = useState<'this_month' | 'last_month' | 'all'>('this_month');
 
@@ -63,58 +81,23 @@ export const ReportsScreen: React.FC = () => {
   const accountList = Object.entries(byAccount).sort((a, b) => b[1] - a[1]);
 
   return (
-    <ScrollView
-      style={[styles.container, { backgroundColor: colors.bg }]}
-      contentContainerStyle={{ padding: 16, paddingBottom: 32, gap: 12 }}
-      refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.primary} />
-      }
-    >
-      {/* Period Selector */}
-      <View
-        style={[
-          styles.periodRow,
-          {
-            backgroundColor: colors.surfaceSubtle,
-            borderColor: colors.border,
-          },
-        ]}
-      >
-        {(
-          [
-            { key: 'this_month', label: 'Bulan Ini' },
-            { key: 'last_month', label: 'Bulan Lalu' },
-            { key: 'all', label: 'Semua Waktu' },
-          ] as const
-        ).map((p) => {
-          const active = period === p.key;
-          return (
-            <TouchableOpacity
-              key={p.key}
-              onPress={() => setPeriod(p.key)}
-              style={[
-                styles.periodBtn,
-                active && {
-                  backgroundColor: colors.surfaceElevated,
-                  borderWidth: 1,
-                  borderColor: colors.borderStrong,
-                },
-              ]}
-            >
-              <Text
-                style={[
-                  styles.periodText,
-                  { color: active ? colors.text : colors.textSecondary },
-                ]}
-              >
-                {p.label}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
-      </View>
-
-      {/* Summary Grid */}
+    <View style={[styles.safeArea, { backgroundColor: colors.bg }]}>
+      <BlurTargetView ref={setBlurRef} style={{ flex: 1 }}>
+        <View style={{ flex: 1, backgroundColor: colors.bg }}>
+          <GlassBackdrop />
+          <ScrollView
+            style={styles.container}
+            contentContainerStyle={{
+              padding: 16,
+              paddingTop: topHeaderHeight + 16,
+              paddingBottom: 32,
+              gap: 12,
+            }}
+            refreshControl={
+              <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.primary} />
+            }
+          >
+            {/* Summary Grid */}
       <View style={{ flexDirection: 'row', gap: 10 }}>
         <NeoCard style={{ flex: 1 }}>
           <Text style={[styles.kicker, { color: colors.textMuted }]}>TOTAL PEMASUKAN</Text>
@@ -185,10 +168,10 @@ export const ReportsScreen: React.FC = () => {
               return (
                 <View key={name} style={{ gap: 5 }}>
                   <View style={styles.rowBetween}>
-                    <Text style={{ fontSize: 12, fontWeight: '600', color: colors.text }}>
+                    <Text style={{ fontFamily: appFonts.semibold, fontSize: 12, fontWeight: '600', color: colors.text }}>
                       {name} ({pct}%)
                     </Text>
-                    <Text style={{ fontSize: 12, fontWeight: '700', color: colors.text }}>
+                    <Text style={{ fontFamily: appFonts.bold, fontSize: 12, fontWeight: '700', color: colors.text }}>
                       {formatRupiah(val, isBalanceHidden)}
                     </Text>
                   </View>
@@ -226,10 +209,10 @@ export const ReportsScreen: React.FC = () => {
               return (
                 <View key={name} style={{ gap: 5 }}>
                   <View style={styles.rowBetween}>
-                    <Text style={{ fontSize: 12, fontWeight: '600', color: colors.text }}>
+                    <Text style={{ fontFamily: appFonts.semibold, fontSize: 12, fontWeight: '600', color: colors.text }}>
                       {name} ({pct}%)
                     </Text>
-                    <Text style={{ fontSize: 12, fontWeight: '700', color: colors.expenseText }}>
+                    <Text style={{ fontFamily: appFonts.bold, fontSize: 12, fontWeight: '700', color: colors.expenseText }}>
                       {formatRupiah(val, isBalanceHidden)}
                     </Text>
                   </View>
@@ -262,7 +245,7 @@ export const ReportsScreen: React.FC = () => {
             color={colors.warningText}
           />
         </View>
-        <Text style={{ fontSize: 11, fontWeight: '500', color: colors.textMuted, marginTop: 8 }}>
+        <Text style={{ fontFamily: appFonts.medium, fontSize: 11, fontWeight: '500', color: colors.textMuted, marginTop: 8 }}>
           Tidak memengaruhi Total Pemasukan, Pengeluaran, maupun Net Cash Flow.
         </Text>
         {adjustmentTxs.length === 0 ? (
@@ -286,11 +269,12 @@ export const ReportsScreen: React.FC = () => {
                   ]}
                 >
                   <View style={{ flex: 1, paddingRight: 8 }}>
-                    <Text style={{ fontSize: 11, fontWeight: '600', color: colors.textMuted }}>
+                    <Text style={{ fontFamily: appFonts.semibold, fontSize: 11, fontWeight: '600', color: colors.textMuted }}>
                       {formatDate(tx.date)} • {tx.source_account?.name || '-'}
                     </Text>
                     <Text
                       style={{
+                        fontFamily: appFonts.bold,
                         fontSize: 13,
                         fontWeight: '700',
                         color: colors.text,
@@ -302,6 +286,7 @@ export const ReportsScreen: React.FC = () => {
                   </View>
                   <Text
                     style={{
+                      fontFamily: appFonts.extrabold,
                       fontSize: 13,
                       fontWeight: '800',
                       color: isPlus
@@ -320,12 +305,144 @@ export const ReportsScreen: React.FC = () => {
           </View>
         )}
       </NeoCard>
-    </ScrollView>
+          </ScrollView>
+        </View>
+      </BlurTargetView>
+
+      {/* Floating Header + Period Switcher with Gradient Fade */}
+      <View
+        pointerEvents="box-none"
+        style={[styles.topBarOverlay, { paddingTop: insets.top }]}
+      >
+        <ProgressiveEdgeBlur
+          position="top"
+          height={topHeaderHeight + 68}
+          blurTarget={blurTargetRef}
+        />
+        <View style={styles.headerBar}>
+          <View
+            style={[
+              styles.headerBubbleWrap,
+              {
+                borderColor: colors.navBorder,
+                ...theme.cardShadow,
+              },
+            ]}
+          >
+            <GlassBlurView
+              blurTarget={blurTargetRef}
+              borderRadius={radius.pill}
+              overlayColor={colors.navBg}
+              style={styles.headerBubble}
+            >
+              {navigation.canGoBack() ? (
+                <TouchableOpacity
+                  onPress={() => navigation.goBack()}
+                  hitSlop={8}
+                  style={{
+                    width: 32,
+                    height: 32,
+                    borderRadius: 16,
+                    backgroundColor: colors.surfaceSubtle,
+                    borderWidth: 1,
+                    borderColor: colors.border,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    marginRight: 10,
+                  }}
+                >
+                  <ChevronLeft size={18} color={colors.text} strokeWidth={2.4} />
+                </TouchableOpacity>
+              ) : null}
+              <View style={{ flex: 1, paddingRight: 10 }}>
+                <Text style={[styles.headerTitle, { color: colors.text }]} numberOfLines={1}>
+                  Laporan & Analisis
+                </Text>
+                <Text style={[styles.headerSub, { color: colors.textSecondary }]} numberOfLines={1}>
+                  Ringkasan pemasukan, pengeluaran & tabungan
+                </Text>
+              </View>
+            </GlassBlurView>
+          </View>
+
+          <View
+            style={[
+              styles.periodRow,
+              {
+                backgroundColor: colors.surfaceSubtle,
+                borderColor: colors.border,
+              },
+            ]}
+          >
+            {(
+              [
+                { key: 'this_month', label: 'Bulan Ini' },
+                { key: 'last_month', label: 'Bulan Lalu' },
+                { key: 'all', label: 'Semua Waktu' },
+              ] as const
+            ).map((p) => {
+              const active = period === p.key;
+              return (
+                <TouchableOpacity
+                  key={p.key}
+                  onPress={() => setPeriod(p.key)}
+                  style={[
+                    styles.periodBtn,
+                    active && {
+                      backgroundColor: colors.surfaceElevated,
+                      borderWidth: 1,
+                      borderColor: colors.borderStrong,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.periodText,
+                      { color: active ? colors.text : colors.textSecondary },
+                    ]}
+                  >
+                    {p.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </View>
+      </View>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
+  safeArea: { flex: 1 },
   container: { flex: 1 },
+  topBarOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 20,
+  },
+  headerBar: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    gap: 10,
+  },
+  headerBubbleWrap: {
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    overflow: 'hidden',
+  },
+  headerBubble: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingLeft: 16,
+    paddingRight: 10,
+    paddingVertical: 8,
+  },
+  headerTitle: { fontFamily: appFonts.extrabold, fontSize: 16, fontWeight: '800' },
+  headerSub: { fontFamily: appFonts.medium, fontSize: 11, fontWeight: '500', marginTop: 1 },
   periodRow: {
     flexDirection: 'row',
     borderWidth: 1,
@@ -346,7 +463,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
   },
   sectionTitle: { fontFamily: appFonts.bold, fontSize: 12, fontWeight: '700', letterSpacing: 0.5 },
-  emptyText: { textAlign: 'center', paddingVertical: 18, fontSize: 12, fontWeight: '600' },
+  emptyText: { fontFamily: appFonts.semibold, textAlign: 'center', paddingVertical: 18, fontSize: 12, fontWeight: '600' },
   track: {
     height: 8,
     borderRadius: 99,

@@ -2,14 +2,17 @@ import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
+  TextInput,
   TouchableOpacity,
   ScrollView,
   StyleSheet,
   KeyboardAvoidingView,
   Platform,
+  Alert,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { AlertCircle } from 'lucide-react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AlertCircle, ChevronRight, Check, Camera } from 'lucide-react-native';
 import { useAppData } from '../context/AppDataContext';
 import { useTheme } from '../context/ThemeContext';
 import { AccountingEngine } from '../lib/accounting';
@@ -20,7 +23,9 @@ import {
   parseRawNumber,
 } from '../lib/formatters';
 import { appFonts, radius } from '../theme/glass';
-import { NeoButton, NeoCard, NeoInput, NeoPickerField } from '../components/ui/NeoUI';
+import { NeoBadge, NeoButton, NeoCard } from '../components/ui/NeoUI';
+import { ScreenHeaderShell } from '../components/ScreenHeaderShell';
+import { DatePickerModal, formatDateDDMMYYYY } from '../components/DatePickerField';
 import { getCategoryIconComponent } from '../lib/categoryIcons';
 
 export const QuickTransactionScreen: React.FC = () => {
@@ -36,6 +41,7 @@ export const QuickTransactionScreen: React.FC = () => {
   } = useAppData();
   const { theme } = useTheme();
   const { colors } = theme;
+  const insets = useSafeAreaInsets();
 
   const [type, setType] = useState<'expense' | 'income' | 'transfer'>('expense');
   const [amount, setAmount] = useState('');
@@ -48,6 +54,8 @@ export const QuickTransactionScreen: React.FC = () => {
   const [notes, setNotes] = useState('');
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [openPicker, setOpenPicker] = useState<'source' | 'dest' | 'category' | null>(null);
+  const [datePickerOpen, setDatePickerOpen] = useState(false);
 
   useEffect(() => {
     if (filteredAccounts.length > 0 && !sourceAccountId) {
@@ -61,16 +69,13 @@ export const QuickTransactionScreen: React.FC = () => {
     type === 'income' ? c.type === 'income' : c.type === 'expense'
   );
 
-  const accountOptions = filteredAccounts.map((a) => ({
-    value: a.id,
-    label: `${a.name} (${formatRupiah(Number(a.current_balance || 0), isBalanceHidden)})`,
-  }));
+  const selectedSource = filteredAccounts.find((a) => a.id === sourceAccountId);
+  const selectedDest = filteredAccounts.find((a) => a.id === destinationAccountId);
+  const selectedCat = filteredCategories.find((c) => c.id === categoryId);
 
-  const categoryOptions = filteredCategories.map((c) => ({
-    value: c.id,
-    label: c.name,
-    icon: getCategoryIconComponent(c.icon, 14, colors.text),
-  }));
+  const heroColor =
+    type === 'income' ? colors.income : type === 'transfer' ? colors.primary : colors.orange;
+  const signPrefix = type === 'income' ? '+Rp' : type === 'transfer' ? 'Rp' : '-Rp';
 
   function resolveWorkspaceId(): string | undefined {
     if (selectedWorkspace === 'all') return undefined;
@@ -110,37 +115,71 @@ export const QuickTransactionScreen: React.FC = () => {
   }
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      style={[styles.container, { backgroundColor: colors.bg }]}
+    <ScreenHeaderShell
+      blurKey="QuickTransaction"
+      title="Catat Transaksi"
+      subtitle="Tambah pemasukan, pengeluaran atau transfer"
     >
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-      >
-        <NeoCard>
-          {errorMsg ? (
-            <View
-              style={[
-                styles.errorBox,
-                {
-                  backgroundColor: colors.dangerSoft,
-                  borderColor: colors.danger,
-                },
-              ]}
-            >
-              <AlertCircle size={15} color={colors.dangerText} />
-              <Text style={[styles.errorText, { color: colors.dangerText }]}>{errorMsg}</Text>
-            </View>
-          ) : null}
+      {(contentTopPadding) => (
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          style={styles.container}
+        >
+          <ScrollView
+            contentContainerStyle={[
+              styles.scrollContent,
+              { paddingTop: contentTopPadding },
+            ]}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+          >
+        {errorMsg ? (
+          <View
+            style={[
+              styles.errorBox,
+              {
+                backgroundColor: colors.dangerSoft,
+                borderColor: colors.danger,
+              },
+            ]}
+          >
+            <AlertCircle size={15} color={colors.dangerText} />
+            <Text style={[styles.errorText, { color: colors.dangerText }]}>{errorMsg}</Text>
+          </View>
+        ) : null}
+
+        {/* Hero Section (Icon Circle + Description + Big Amount + Type Pills) */}
+        <View style={styles.heroWrap}>
+          <View style={[styles.heroIconCircle, { backgroundColor: heroColor }]}>
+            {getCategoryIconComponent(selectedCat?.icon, 24, '#FFFFFF')}
+          </View>
+
+          <TextInput
+            placeholder="Deskripsi transaksi..."
+            placeholderTextColor={colors.textMuted}
+            value={description}
+            onChangeText={setDescription}
+            style={[styles.heroDescInput, { color: colors.textSecondary }]}
+          />
+
+          <View style={styles.heroAmountRow}>
+            <Text style={[styles.heroSign, { color: colors.textSecondary }]}>{signPrefix}</Text>
+            <TextInput
+              keyboardType="numeric"
+              placeholder="0"
+              placeholderTextColor={colors.placeholder}
+              value={amount}
+              onChangeText={(val) => setAmount(formatNumberWithDots(val))}
+              style={[styles.heroAmountInput, { color: colors.text }]}
+            />
+          </View>
 
           <View
             style={[
-              styles.segmentWrap,
+              styles.typePillRow,
               {
-                backgroundColor: colors.surfaceSubtle,
-                borderColor: colors.border,
+                backgroundColor: colors.navBg,
+                borderColor: colors.navBorder,
               },
             ]}
           >
@@ -170,9 +209,10 @@ export const QuickTransactionScreen: React.FC = () => {
                   onPress={() => {
                     setType(t);
                     setCategoryId('');
+                    setOpenPicker(null);
                   }}
                   style={[
-                    styles.segmentBtn,
+                    styles.typePillBtn,
                     active && {
                       backgroundColor: activeBg,
                       borderWidth: 1,
@@ -182,9 +222,9 @@ export const QuickTransactionScreen: React.FC = () => {
                 >
                   <Text
                     style={[
-                      styles.segmentText,
+                      styles.typePillText,
                       { color: colors.textSecondary },
-                      active && { fontWeight: '700', color: activeFg },
+                      active && { fontFamily: appFonts.bold, fontWeight: '700', color: activeFg },
                     ]}
                   >
                     {label}
@@ -193,97 +233,260 @@ export const QuickTransactionScreen: React.FC = () => {
               );
             })}
           </View>
+        </View>
 
-          <NeoInput
-            label="Nominal (Rp)"
-            prefix="Rp"
-            keyboardType="numeric"
-            placeholder="0"
-            value={amount}
-            onChangeText={(val) => setAmount(formatNumberWithDots(val))}
-          />
-
-          <NeoInput
-            label="Tanggal (YYYY-MM-DD)"
-            placeholder="2026-12-12"
-            value={date}
-            onChangeText={setDate}
-          />
-
-          <NeoInput
-            label="Deskripsi Transaksi"
-            placeholder="Contoh: Belanja Bulanan / Pembayaran Klien"
-            value={description}
-            onChangeText={setDescription}
-          />
-
-          <NeoPickerField
-            label={type === 'transfer' ? 'Dari Rekening Asal' : 'Pilih Rekening'}
-            value={sourceAccountId}
-            options={accountOptions}
-            onSelect={setSourceAccountId}
-            searchable
-            placeholder="Pilih rekening..."
-          />
-
+        {/* iOS Grouped List Card */}
+        <NeoCard bg={colors.navBg} style={{ borderColor: colors.navBorder, padding: 0, overflow: 'hidden' }}>
+          {/* Kategori atau Rekening Tujuan */}
           {type === 'transfer' ? (
-            <NeoPickerField
-              label="Ke Rekening Tujuan"
-              value={destinationAccountId}
-              options={accountOptions.filter((a) => a.value !== sourceAccountId)}
-              onSelect={setDestinationAccountId}
-              searchable
-              placeholder="Pilih rekening tujuan..."
-            />
+            <>
+              <TouchableOpacity
+                onPress={() => setOpenPicker(openPicker === 'dest' ? null : 'dest')}
+                style={[styles.groupRow, { borderBottomColor: colors.divider }]}
+              >
+                <Text style={[styles.rowLabel, { color: colors.textSecondary }]}>Ke Rekening</Text>
+                <View style={styles.pickerRight}>
+                  <Text
+                    numberOfLines={1}
+                    style={[
+                      styles.pickerVal,
+                      { color: selectedDest ? colors.text : colors.placeholder },
+                    ]}
+                  >
+                    {selectedDest
+                      ? `${selectedDest.name} (${formatRupiah(Number(selectedDest.current_balance || 0), isBalanceHidden)})`
+                      : 'Pilih tujuan...'}
+                  </Text>
+                  <ChevronRight size={15} color={colors.textMuted} strokeWidth={2.2} />
+                </View>
+              </TouchableOpacity>
+              {openPicker === 'dest' ? (
+                <View style={[styles.inlineList, { backgroundColor: colors.surfaceSubtle, borderBottomColor: colors.divider }]}>
+                  {filteredAccounts
+                    .filter((a) => a.id !== sourceAccountId)
+                    .map((a) => {
+                      const active = a.id === destinationAccountId;
+                      return (
+                        <TouchableOpacity
+                          key={a.id}
+                          onPress={() => {
+                            setDestinationAccountId(a.id);
+                            setOpenPicker(null);
+                          }}
+                          style={[styles.inlineOption, active && { backgroundColor: colors.primarySoft }]}
+                        >
+                          <Text style={[styles.inlineOptionText, { color: colors.text }]}>
+                            {a.name} ({formatRupiah(Number(a.current_balance || 0), isBalanceHidden)})
+                          </Text>
+                          {active ? <Check size={14} color={colors.primary} strokeWidth={2.6} /> : null}
+                        </TouchableOpacity>
+                      );
+                    })}
+                </View>
+              ) : null}
+            </>
           ) : (
-            <NeoPickerField
-              label="Kategori"
-              value={categoryId}
-              options={categoryOptions}
-              onSelect={setCategoryId}
-              searchable
-              placeholder="Pilih kategori (opsional)..."
-            />
+            <>
+              <TouchableOpacity
+                onPress={() => setOpenPicker(openPicker === 'category' ? null : 'category')}
+                style={[styles.groupRow, { borderBottomColor: colors.divider }]}
+              >
+                <Text style={[styles.rowLabel, { color: colors.textSecondary }]}>Kategori</Text>
+                <View style={styles.pickerRight}>
+                  {selectedCat ? (
+                    <View style={[styles.miniCircle, { backgroundColor: heroColor }]}>
+                      {getCategoryIconComponent(selectedCat.icon, 11, '#FFFFFF')}
+                    </View>
+                  ) : null}
+                  <Text
+                    numberOfLines={1}
+                    style={[
+                      styles.pickerVal,
+                      { color: selectedCat ? colors.text : colors.placeholder },
+                    ]}
+                  >
+                    {selectedCat ? selectedCat.name : 'Opsional...'}
+                  </Text>
+                  <ChevronRight size={15} color={colors.textMuted} strokeWidth={2.2} />
+                </View>
+              </TouchableOpacity>
+              {openPicker === 'category' ? (
+                <View style={[styles.inlineList, { backgroundColor: colors.surfaceSubtle, borderBottomColor: colors.divider }]}>
+                  {filteredCategories.map((c) => {
+                    const active = c.id === categoryId;
+                    return (
+                      <TouchableOpacity
+                        key={c.id}
+                        onPress={() => {
+                          setCategoryId(c.id);
+                          setOpenPicker(null);
+                        }}
+                        style={[styles.inlineOption, active && { backgroundColor: colors.primarySoft }]}
+                      >
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                          {getCategoryIconComponent(c.icon, 14, colors.text)}
+                          <Text style={[styles.inlineOptionText, { color: colors.text }]}>{c.name}</Text>
+                        </View>
+                        {active ? <Check size={14} color={colors.primary} strokeWidth={2.6} /> : null}
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              ) : null}
+            </>
           )}
 
-          <NeoInput
-            label="Pihak Terkait / Toko (Opsional)"
-            placeholder="Contoh: Alfamart, Gojek, Klien"
-            value={merchantRecipient}
-            onChangeText={setMerchantRecipient}
+          {/* Rekening */}
+          <TouchableOpacity
+            onPress={() => setOpenPicker(openPicker === 'source' ? null : 'source')}
+            style={[styles.groupRow, { borderBottomColor: colors.divider }]}
+          >
+            <Text style={[styles.rowLabel, { color: colors.textSecondary }]}>
+              {type === 'transfer' ? 'Dari Rekening' : 'Dompet'}
+            </Text>
+            <View style={styles.pickerRight}>
+              <Text
+                numberOfLines={1}
+                style={[
+                  styles.pickerVal,
+                  { color: selectedSource ? colors.text : colors.placeholder },
+                ]}
+              >
+                {selectedSource
+                  ? `${selectedSource.name} (${formatRupiah(Number(selectedSource.current_balance || 0), isBalanceHidden)})`
+                  : 'Pilih rekening...'}
+              </Text>
+              <ChevronRight size={15} color={colors.textMuted} strokeWidth={2.2} />
+            </View>
+          </TouchableOpacity>
+          {openPicker === 'source' ? (
+            <View style={[styles.inlineList, { backgroundColor: colors.surfaceSubtle, borderBottomColor: colors.divider }]}>
+              {filteredAccounts.map((a) => {
+                const active = a.id === sourceAccountId;
+                return (
+                  <TouchableOpacity
+                    key={a.id}
+                    onPress={() => {
+                      setSourceAccountId(a.id);
+                      setOpenPicker(null);
+                    }}
+                    style={[styles.inlineOption, active && { backgroundColor: colors.primarySoft }]}
+                  >
+                    <Text style={[styles.inlineOptionText, { color: colors.text }]}>
+                      {a.name} ({formatRupiah(Number(a.current_balance || 0), isBalanceHidden)})
+                    </Text>
+                    {active ? <Check size={14} color={colors.primary} strokeWidth={2.6} /> : null}
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          ) : null}
+
+          {/* Waktu / Tanggal */}
+          <TouchableOpacity
+            onPress={() => setDatePickerOpen(true)}
+            style={[styles.groupRow, { borderBottomColor: colors.divider }]}
+          >
+            <Text style={[styles.rowLabel, { color: colors.textSecondary }]}>Tanggal</Text>
+            <View style={styles.pickerRight}>
+              <Text style={[styles.pickerVal, { color: colors.text }]}>{formatDateDDMMYYYY(date)}</Text>
+              <ChevronRight size={15} color={colors.textMuted} strokeWidth={2.2} />
+            </View>
+          </TouchableOpacity>
+          <DatePickerModal
+            visible={datePickerOpen}
+            value={date}
+            onSelect={setDate}
+            onClose={() => setDatePickerOpen(false)}
+            title="Pilih Tanggal"
           />
 
-          <NeoInput
-            label="Catatan (Opsional)"
-            placeholder="Catatan tambahan..."
-            value={notes}
-            onChangeText={setNotes}
-          />
-
-          <View style={styles.footerRow}>
-            <NeoButton
-              title="Batal"
-              variant="secondary"
-              onPress={() => navigation.goBack()}
-              style={{ flex: 1 }}
+          {/* Toko / Pihak */}
+          <View style={[styles.groupRow, { borderBottomColor: colors.divider }]}>
+            <Text style={[styles.rowLabel, { color: colors.textSecondary }]}>Toko / Pihak</Text>
+            <TextInput
+              placeholder="Opsional"
+              placeholderTextColor={colors.placeholder}
+              value={merchantRecipient}
+              onChangeText={setMerchantRecipient}
+              style={[styles.rowInput, { color: colors.text }]}
             />
-            <NeoButton
-              title="Simpan Transaksi"
-              variant="primary"
-              loading={loading}
-              onPress={handleSubmit}
-              style={{ flex: 1.5 }}
+          </View>
+
+          {/* Catatan */}
+          <View style={[styles.groupRow, { borderBottomWidth: 0 }]}>
+            <Text style={[styles.rowLabel, { color: colors.textSecondary }]}>Catatan</Text>
+            <TextInput
+              placeholder="Catatan tambahan..."
+              placeholderTextColor={colors.placeholder}
+              value={notes}
+              onChangeText={setNotes}
+              style={[styles.rowInput, { color: colors.text }]}
             />
           </View>
         </NeoCard>
+
+        {/* Upload Struk (Coming Soon) */}
+        <TouchableOpacity
+          activeOpacity={0.8}
+          onPress={() =>
+            Alert.alert('Segera Hadir', 'Fitur foto & upload struk akan segera tersedia.')
+          }
+          style={{ marginTop: 12 }}
+        >
+          <NeoCard
+            bg={colors.navBg}
+            style={[
+              styles.receiptCard,
+              { borderColor: colors.navBorder },
+            ]}
+          >
+            <View style={[styles.receiptIconBox, { backgroundColor: colors.surfaceSubtle }]}>
+              <Camera size={20} color={colors.textSecondary} strokeWidth={2} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.receiptTitle, { color: colors.text }]}>
+                Foto / Upload Struk
+              </Text>
+              <Text style={[styles.receiptSub, { color: colors.textMuted }]}>
+                Scan struk untuk isi detail otomatis
+              </Text>
+            </View>
+            <NeoBadge
+              label="Coming Soon"
+              bg={colors.primarySoft}
+              color={colors.primary}
+            />
+          </NeoCard>
+        </TouchableOpacity>
+
+        <View style={{ flex: 1 }} />
+
+        <View style={[styles.footerRow, { paddingBottom: Math.max(insets.bottom, 12) }]}>
+          <NeoButton
+            title="Batal"
+            variant="secondary"
+            onPress={() => navigation.goBack()}
+            style={{ flex: 1, borderRadius: radius.pill }}
+          />
+          <NeoButton
+            title="Simpan Transaksi"
+            variant="primary"
+            loading={loading}
+            onPress={handleSubmit}
+            style={{ flex: 1.5, borderRadius: radius.pill }}
+          />
+        </View>
       </ScrollView>
     </KeyboardAvoidingView>
+      )}
+    </ScreenHeaderShell>
   );
 };
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  scrollContent: { padding: 16, paddingBottom: 36 },
+  scrollContent: { flexGrow: 1, padding: 16, paddingBottom: 16 },
   errorBox: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -291,7 +494,7 @@ const styles = StyleSheet.create({
     padding: 12,
     borderRadius: radius.md,
     borderWidth: 1,
-    marginBottom: 14,
+    marginBottom: 12,
   },
   errorText: {
     flex: 1,
@@ -299,28 +502,152 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
   },
-  segmentWrap: {
+  heroWrap: {
+    alignItems: 'center',
+    marginBottom: 20,
+    gap: 8,
+  },
+  heroIconCircle: {
+    width: 54,
+    height: 54,
+    borderRadius: 27,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 2,
+  },
+  heroDescInput: {
+    fontFamily: appFonts.semibold,
+    fontSize: 14,
+    fontWeight: '600',
+    textAlign: 'center',
+    minWidth: 180,
+    paddingVertical: 2,
+  },
+  heroAmountRow: {
     flexDirection: 'row',
-    borderRadius: radius.md,
-    borderWidth: 1,
-    padding: 4,
-    marginBottom: 14,
+    alignItems: 'baseline',
+    justifyContent: 'center',
     gap: 4,
   },
-  segmentBtn: {
-    flex: 1,
-    paddingVertical: 9,
-    borderRadius: radius.sm,
-    alignItems: 'center',
+  heroSign: {
+    fontFamily: appFonts.bold,
+    fontSize: 20,
+    fontWeight: '700',
   },
-  segmentText: {
+  heroAmountInput: {
+    fontFamily: appFonts.black,
+    fontSize: 34,
+    fontWeight: '900',
+    textAlign: 'center',
+    minWidth: 60,
+    paddingVertical: 0,
+  },
+  typePillRow: {
+    flexDirection: 'row',
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    padding: 4,
+    gap: 4,
+    marginTop: 6,
+  },
+  typePillBtn: {
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: radius.pill,
+  },
+  typePillText: {
     fontFamily: appFonts.semibold,
     fontSize: 12,
     fontWeight: '600',
   },
+  groupRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    minHeight: 50,
+    borderBottomWidth: 1,
+    gap: 12,
+  },
+  rowLabel: {
+    fontFamily: appFonts.semibold,
+    fontSize: 13,
+    fontWeight: '600',
+    minWidth: 92,
+  },
+  rowInput: {
+    flex: 1,
+    fontFamily: appFonts.medium,
+    fontSize: 13,
+    fontWeight: '500',
+    textAlign: 'right',
+    paddingVertical: 8,
+  },
+  pickerRight: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: 6,
+  },
+  miniCircle: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pickerVal: {
+    fontFamily: appFonts.medium,
+    fontSize: 13,
+    fontWeight: '500',
+    textAlign: 'right',
+    flexShrink: 1,
+  },
+  inlineList: {
+    borderBottomWidth: 1,
+    paddingVertical: 4,
+  },
+  inlineOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+  },
+  inlineOptionText: {
+    fontFamily: appFonts.medium,
+    fontSize: 13,
+    fontWeight: '500',
+  },
   footerRow: {
     flexDirection: 'row',
     gap: 10,
-    marginTop: 6,
+    marginTop: 18,
+  },
+  receiptCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 14,
+    borderStyle: 'dashed',
+  },
+  receiptIconBox: {
+    width: 42,
+    height: 42,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  receiptTitle: {
+    fontFamily: appFonts.bold,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  receiptSub: {
+    fontFamily: appFonts.regular,
+    fontSize: 11,
+    fontWeight: '400',
+    marginTop: 2,
   },
 });

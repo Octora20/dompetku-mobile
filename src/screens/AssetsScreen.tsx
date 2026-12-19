@@ -5,10 +5,11 @@ import {
   ScrollView,
   RefreshControl,
   TouchableOpacity,
-  Alert,
   StyleSheet,
 } from 'react-native';
+import { AppAlert } from '../context/DialogContext';
 import { useNavigation } from '@react-navigation/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Plus, Trash2 } from 'lucide-react-native';
 import { useAppData } from '../context/AppDataContext';
 import { useTheme } from '../context/ThemeContext';
@@ -19,18 +20,20 @@ import {
 } from '../lib/formatters';
 import { appFonts } from '../theme/glass';
 import { NeoBadge, NeoButton, NeoCard } from '../components/ui/NeoUI';
+import { ScreenHeaderShell } from '../components/ScreenHeaderShell';
 
 export const AssetsScreen: React.FC = () => {
   const navigation = useNavigation<any>();
   const { session, assets, isBalanceHidden, refresh, refreshing } = useAppData();
   const { theme } = useTheme();
   const { colors } = theme;
+  const insets = useSafeAreaInsets();
 
   const totalAssets = assets.reduce((s, a) => s + Number(a.estimated_value || 0), 0);
 
   function handleDelete(id: string, assetName: string) {
     if (!session?.user?.id) return;
-    Alert.alert('Hapus Aset', `Hapus aset "${assetName}"?`, [
+    AppAlert.alert('Hapus Aset', `Hapus aset "${assetName}"?`, [
       { text: 'Batal', style: 'cancel' },
       {
         text: 'Hapus',
@@ -41,7 +44,7 @@ export const AssetsScreen: React.FC = () => {
             .delete()
             .eq('id', id)
             .eq('user_id', session.user.id);
-          if (error) Alert.alert('Gagal', error.message);
+          if (error) AppAlert.alert('Gagal', error.message);
           else await refresh();
         },
       },
@@ -49,13 +52,18 @@ export const AssetsScreen: React.FC = () => {
   }
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.bg }]}>
-      <ScrollView
-        contentContainerStyle={{ padding: 16, paddingBottom: 32, gap: 12 }}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.primary} />
-        }
-      >
+    <ScreenHeaderShell
+      blurKey="Assets"
+      title="Aset & Kekayaan"
+      subtitle="Catat nilai aset fisik & kekayaan"
+    >
+      {(contentTopPadding) => (
+        <ScrollView
+          contentContainerStyle={{ padding: 16, paddingTop: contentTopPadding, paddingBottom: 32, gap: 12 }}
+          refreshControl={
+            <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.primary} />
+          }
+        >
         <NeoCard>
           <Text style={[styles.kicker, { color: colors.textMuted }]}>
             TOTAL NILAI ASET FISIK
@@ -74,7 +82,7 @@ export const AssetsScreen: React.FC = () => {
 
         {assets.length === 0 ? (
           <NeoCard style={{ padding: 28, alignItems: 'center' }}>
-            <Text style={{ fontSize: 13, fontWeight: '600', color: colors.textMuted }}>
+            <Text style={{ fontFamily: appFonts.semibold, fontSize: 13, fontWeight: '600', color: colors.textMuted }}>
               Belum ada aset fisik yang dicatat.
             </Text>
           </NeoCard>
@@ -104,20 +112,20 @@ export const AssetsScreen: React.FC = () => {
                 </View>
               </View>
               {a.acquisition_date ? (
-                <Text style={{ fontSize: 11, fontWeight: '500', color: colors.textMuted, marginTop: 4 }}>
+                <Text style={{ fontFamily: appFonts.medium, fontSize: 11, fontWeight: '500', color: colors.textMuted, marginTop: 4 }}>
                   Diperoleh: {formatDate(a.acquisition_date)}
                 </Text>
               ) : null}
               {a.notes ? (
-                <Text style={{ fontSize: 12, fontWeight: '500', color: colors.textSecondary, marginTop: 4 }}>
+                <Text style={{ fontFamily: appFonts.medium, fontSize: 12, fontWeight: '500', color: colors.textSecondary, marginTop: 4 }}>
                   {a.notes}
                 </Text>
               ) : null}
               <View style={[styles.valRow, { borderTopColor: colors.divider }]}>
-                <Text style={{ fontSize: 11, fontWeight: '700', color: colors.textMuted }}>
+                <Text style={{ fontFamily: appFonts.bold, fontSize: 11, fontWeight: '700', color: colors.textMuted }}>
                   NILAI TAKSIRAN
                 </Text>
-                <Text style={{ fontSize: 16, fontWeight: '800', color: colors.text }}>
+                <Text style={{ fontFamily: appFonts.extrabold, fontSize: 16, fontWeight: '800', color: colors.text }}>
                   {formatRupiah(a.estimated_value, isBalanceHidden)}
                 </Text>
               </View>
@@ -125,7 +133,8 @@ export const AssetsScreen: React.FC = () => {
           ))
         )}
       </ScrollView>
-    </View>
+      )}
+    </ScreenHeaderShell>
   );
 };
 

@@ -22,6 +22,7 @@ import {
 } from '../lib/formatters';
 import { appFonts, radius } from '../theme/glass';
 import { NeoButton, NeoInput, NeoPickerField } from './ui/NeoUI';
+import { DatePickerField } from './DatePickerField';
 
 export const QuickTransactionModal: React.FC = () => {
   const {
@@ -142,7 +143,7 @@ export const QuickTransactionModal: React.FC = () => {
           <BlurView
             tint={theme.blurTint}
             intensity={theme.navBlurIntensity}
-            blurReductionFactor={2.5}
+            blurReductionFactor={4}
           >
             <View
               style={[
@@ -257,11 +258,10 @@ export const QuickTransactionModal: React.FC = () => {
                 onChangeText={(val) => setAmount(formatNumberWithDots(val))}
               />
 
-              <NeoInput
-                label="Tanggal (YYYY-MM-DD)"
-                placeholder="2026-12-12"
+              <DatePickerField
+                label="Tanggal"
                 value={date}
-                onChangeText={setDate}
+                onChange={setDate}
               />
 
               <NeoInput

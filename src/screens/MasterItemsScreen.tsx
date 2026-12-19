@@ -6,10 +6,11 @@ import {
   RefreshControl,
   TouchableOpacity,
   TextInput,
-  Alert,
   StyleSheet,
 } from 'react-native';
+import { AppAlert } from '../context/DialogContext';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Plus, Search, Trash2 } from 'lucide-react-native';
 import { useAppData } from '../context/AppDataContext';
 import { useTheme } from '../context/ThemeContext';
@@ -17,6 +18,7 @@ import { supabase } from '../lib/supabase';
 import { formatRupiah } from '../lib/formatters';
 import { appFonts, radius } from '../theme/glass';
 import { NeoBadge, NeoButton, NeoCard } from '../components/ui/NeoUI';
+import { ScreenHeaderShell } from '../components/ScreenHeaderShell';
 
 interface MasterItem {
   id: string;
@@ -33,6 +35,7 @@ export const MasterItemsScreen: React.FC = () => {
   const { session, isBalanceHidden } = useAppData();
   const { theme } = useTheme();
   const { colors } = theme;
+  const insets = useSafeAreaInsets();
 
   const [items, setItems] = useState<MasterItem[]>([]);
   const [loading, setLoading] = useState(false);
@@ -78,7 +81,7 @@ export const MasterItemsScreen: React.FC = () => {
 
   function handleDelete(it: MasterItem) {
     if (!session?.user?.id) return;
-    Alert.alert('Hapus Barang', `Hapus "${it.name}" dari master barang?`, [
+    AppAlert.alert('Hapus Barang', `Hapus "${it.name}" dari master barang?`, [
       { text: 'Batal', style: 'cancel' },
       {
         text: 'Hapus',
@@ -89,7 +92,7 @@ export const MasterItemsScreen: React.FC = () => {
             .delete()
             .eq('id', it.id)
             .eq('user_id', session.user.id);
-          if (error) Alert.alert('Gagal', error.message);
+          if (error) AppAlert.alert('Gagal', error.message);
           else await fetchItems();
         },
       },
@@ -97,13 +100,18 @@ export const MasterItemsScreen: React.FC = () => {
   }
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.bg }]}>
-      <ScrollView
-        contentContainerStyle={{ padding: 16, paddingBottom: 32, gap: 12 }}
-        refreshControl={
-          <RefreshControl refreshing={loading} onRefresh={fetchItems} tintColor={colors.primary} />
-        }
-      >
+    <ScreenHeaderShell
+      blurKey="MasterItems"
+      title="Master Barang Rencana"
+      subtitle="Daftar harga & katalog barang rencana"
+    >
+      {(contentTopPadding) => (
+        <ScrollView
+          contentContainerStyle={{ padding: 16, paddingTop: contentTopPadding, paddingBottom: 32, gap: 12 }}
+          refreshControl={
+            <RefreshControl refreshing={loading} onRefresh={fetchItems} tintColor={colors.primary} />
+          }
+        >
         {/* Summary Row */}
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <NeoCard style={{ flex: 1 }}>
@@ -204,7 +212,7 @@ export const MasterItemsScreen: React.FC = () => {
 
         {filteredItems.length === 0 ? (
           <NeoCard style={{ padding: 28, alignItems: 'center' }}>
-            <Text style={{ fontSize: 13, fontWeight: '600', color: colors.textMuted }}>
+            <Text style={{ fontFamily: appFonts.semibold, fontSize: 13, fontWeight: '600', color: colors.textMuted }}>
               Belum ada barang rencana belanja.
             </Text>
           </NeoCard>
@@ -213,7 +221,7 @@ export const MasterItemsScreen: React.FC = () => {
             <NeoCard key={it.id}>
               <View style={styles.rowBetween}>
                 <View style={{ flex: 1, paddingRight: 8 }}>
-                  <Text style={{ fontSize: 14, fontWeight: '700', color: colors.text }}>
+                  <Text style={{ fontFamily: appFonts.bold, fontSize: 14, fontWeight: '700', color: colors.text }}>
                     {it.name}
                   </Text>
                   <View style={{ flexDirection: 'row', marginTop: 6 }}>
@@ -224,13 +232,13 @@ export const MasterItemsScreen: React.FC = () => {
                     />
                   </View>
                   {it.notes ? (
-                    <Text style={{ fontSize: 11, fontWeight: '400', color: colors.textMuted, marginTop: 6 }}>
+                    <Text style={{ fontFamily: appFonts.regular, fontSize: 11, fontWeight: '400', color: colors.textMuted, marginTop: 6 }}>
                       {it.notes}
                     </Text>
                   ) : null}
                 </View>
                 <View style={{ alignItems: 'flex-end', gap: 8 }}>
-                  <Text style={{ fontSize: 14, fontWeight: '800', color: colors.text }}>
+                  <Text style={{ fontFamily: appFonts.extrabold, fontSize: 14, fontWeight: '800', color: colors.text }}>
                     {formatRupiah(it.price, isBalanceHidden)}
                   </Text>
                   <TouchableOpacity
@@ -251,7 +259,8 @@ export const MasterItemsScreen: React.FC = () => {
           ))
         )}
       </ScrollView>
-    </View>
+      )}
+    </ScreenHeaderShell>
   );
 };
 

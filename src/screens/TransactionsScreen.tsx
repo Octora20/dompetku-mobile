@@ -5,11 +5,11 @@ import {
   FlatList,
   TextInput,
   TouchableOpacity,
-  Alert,
   RefreshControl,
   ScrollView,
   StyleSheet,
 } from 'react-native';
+import { AppAlert } from '../context/DialogContext';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import {
@@ -44,6 +44,7 @@ import {
   NeoPickerField,
   ProgressiveEdgeBlur,
 } from '../components/ui/NeoUI';
+import { DatePickerField } from '../components/DatePickerField';
 import { getCategoryIconComponent } from '../lib/categoryIcons';
 
 export const TransactionsScreen: React.FC = () => {
@@ -152,7 +153,7 @@ export const TransactionsScreen: React.FC = () => {
 
   function handleDelete(txId: string) {
     if (!session?.user?.id) return;
-    Alert.alert(
+    AppAlert.alert(
       'Hapus Transaksi',
       'Apakah Anda yakin ingin memindahkan transaksi ini ke tempat sampah?',
       [
@@ -163,7 +164,7 @@ export const TransactionsScreen: React.FC = () => {
           onPress: async () => {
             const res = await AccountingEngine.deleteTransaction(txId, session.user.id);
             if (!res.success) {
-              Alert.alert('Gagal', res.message);
+              AppAlert.alert('Gagal', res.message);
             } else {
               await refresh();
             }
@@ -272,26 +273,30 @@ export const TransactionsScreen: React.FC = () => {
             />
 
             <View style={styles.dateRow}>
-              <NeoInput
-                label="Dari Tanggal"
-                placeholder="YYYY-MM-DD"
-                value={startDate}
-                onChangeText={(v) => {
-                  setStartDate(v);
-                  setActivePreset('all');
-                }}
-                containerStyle={{ flex: 1, marginBottom: 8 }}
-              />
-              <NeoInput
-                label="Sampai Tanggal"
-                placeholder="YYYY-MM-DD"
-                value={endDate}
-                onChangeText={(v) => {
-                  setEndDate(v);
-                  setActivePreset('all');
-                }}
-                containerStyle={{ flex: 1, marginBottom: 8 }}
-              />
+              <View style={{ flex: 1 }}>
+                <DatePickerField
+                  label="Dari Tanggal"
+                  placeholder="dd-mm-yyyy"
+                  value={startDate}
+                  onChange={(v) => {
+                    setStartDate(v);
+                    setActivePreset('all');
+                  }}
+                  compact
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <DatePickerField
+                  label="Sampai Tanggal"
+                  placeholder="dd-mm-yyyy"
+                  value={endDate}
+                  onChange={(v) => {
+                    setEndDate(v);
+                    setActivePreset('all');
+                  }}
+                  compact
+                />
+              </View>
             </View>
 
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 4 }}>
@@ -422,48 +427,26 @@ export const TransactionsScreen: React.FC = () => {
             : '-';
 
           return (
-            <NeoCard style={{ padding: 14 }}>
-              <View style={styles.cardTopRow}>
-                <View
-                  style={[
-                    styles.datePill,
-                    {
-                      backgroundColor: colors.surfaceSubtle,
-                      borderColor: colors.border,
-                    },
-                  ]}
-                >
-                  <Text style={[styles.datePillText, { color: colors.textSecondary }]}>
-                    {formatDate(tx.date)}
-                  </Text>
-                </View>
-                <View style={{ flexDirection: 'row', gap: 6 }}>
-                  <TouchableOpacity
-                    onPress={() => handleOpenEdit(tx)}
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPress={() => handleOpenEdit(tx)}
+            >
+              <NeoCard style={{ padding: 14 }}>
+                <View style={styles.cardTopRow}>
+                  <View
                     style={[
-                      styles.iconActionBtn,
+                      styles.datePill,
                       {
                         backgroundColor: colors.surfaceSubtle,
                         borderColor: colors.border,
                       },
                     ]}
                   >
-                    <Edit3 size={13} color={colors.text} strokeWidth={2.2} />
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    onPress={() => handleDelete(tx.id)}
-                    style={[
-                      styles.iconActionBtn,
-                      {
-                        backgroundColor: colors.dangerSoft,
-                        borderColor: colors.danger,
-                      },
-                    ]}
-                  >
-                    <Trash2 size={13} color={colors.dangerText} strokeWidth={2.2} />
-                  </TouchableOpacity>
+                    <Text style={[styles.datePillText, { color: colors.textSecondary }]}>
+                      {formatDate(tx.date)}
+                    </Text>
+                  </View>
                 </View>
-              </View>
 
               <View style={styles.cardMidRow}>
                 <View style={{ flex: 1, paddingRight: 8 }}>
@@ -505,7 +488,8 @@ export const TransactionsScreen: React.FC = () => {
                   color={colors.textSecondary}
                 />
               </View>
-            </NeoCard>
+              </NeoCard>
+            </TouchableOpacity>
           );
         }}
       />

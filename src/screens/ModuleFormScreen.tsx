@@ -3,13 +3,14 @@ import {
   View,
   Text,
   ScrollView,
-  Alert,
   Pressable,
   KeyboardAvoidingView,
   Platform,
   StyleSheet,
 } from 'react-native';
+import { AppAlert } from '../context/DialogContext';
 import { useNavigation, useRoute } from '@react-navigation/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppData } from '../context/AppDataContext';
 import { useTheme } from '../context/ThemeContext';
 import { supabase } from '../lib/supabase';
@@ -17,6 +18,8 @@ import { Budget } from '../types/database';
 import { formatNumberWithDots, parseRawNumber } from '../lib/formatters';
 import { appFonts, radius } from '../theme/glass';
 import { NeoButton, NeoCard, NeoInput, NeoPickerField } from '../components/ui/NeoUI';
+import { ScreenHeaderShell } from '../components/ScreenHeaderShell';
+import { DatePickerField } from '../components/DatePickerField';
 import { AVAILABLE_CATEGORY_ICONS, getCategoryIconComponent } from '../lib/categoryIcons';
 
 export type ModuleFormMode =
@@ -36,6 +39,7 @@ export const ModuleFormScreen: React.FC = () => {
   const { session, categories, refresh } = useAppData();
   const { theme } = useTheme();
   const { colors } = theme;
+  const insets = useSafeAreaInsets();
   const [saving, setSaving] = useState(false);
 
   // Budget
@@ -87,7 +91,7 @@ export const ModuleFormScreen: React.FC = () => {
     if (!session?.user?.id) return;
     const limit = parseRawNumber(budgetLimit);
     if (!budgetCatId || limit <= 0) {
-      Alert.alert('Validasi', 'Pilih kategori dan masukkan batas anggaran > Rp0.');
+      AppAlert.alert('Validasi', 'Pilih kategori dan masukkan batas anggaran > Rp0.');
       return;
     }
     setSaving(true);
@@ -99,7 +103,7 @@ export const ModuleFormScreen: React.FC = () => {
         .eq('id', editingBudget.id)
         .eq('user_id', session.user.id);
       setSaving(false);
-      if (error) Alert.alert('Gagal', error.message);
+      if (error) AppAlert.alert('Gagal', error.message);
       else {
         navigation.goBack();
         refresh();
@@ -113,7 +117,7 @@ export const ModuleFormScreen: React.FC = () => {
         year: now.getFullYear(),
       });
       setSaving(false);
-      if (error) Alert.alert('Gagal', error.message);
+      if (error) AppAlert.alert('Gagal', error.message);
       else {
         navigation.goBack();
         refresh();
@@ -123,7 +127,7 @@ export const ModuleFormScreen: React.FC = () => {
 
   async function handleSaveCategory() {
     if (!session?.user?.id || !catName.trim()) {
-      Alert.alert('Validasi', 'Nama kategori wajib diisi.');
+      AppAlert.alert('Validasi', 'Nama kategori wajib diisi.');
       return;
     }
     setSaving(true);
@@ -135,7 +139,7 @@ export const ModuleFormScreen: React.FC = () => {
       color: catType === 'expense' ? '#F43F5E' : '#10B981',
     });
     setSaving(false);
-    if (error) Alert.alert('Gagal', error.message);
+    if (error) AppAlert.alert('Gagal', error.message);
     else {
       navigation.goBack();
       refresh();
@@ -144,7 +148,7 @@ export const ModuleFormScreen: React.FC = () => {
 
   async function handleSaveMasterItem() {
     if (!session?.user?.id || !itemName.trim() || !itemCategory.trim()) {
-      Alert.alert('Validasi', 'Nama barang dan kategori wajib diisi.');
+      AppAlert.alert('Validasi', 'Nama barang dan kategori wajib diisi.');
       return;
     }
     setSaving(true);
@@ -156,18 +160,18 @@ export const ModuleFormScreen: React.FC = () => {
       notes: itemNotes.trim() || null,
     });
     setSaving(false);
-    if (error) Alert.alert('Gagal', error.message);
+    if (error) AppAlert.alert('Gagal', error.message);
     else navigation.goBack();
   }
 
   async function handleSaveAsset() {
     if (!session?.user?.id || !assetName.trim()) {
-      Alert.alert('Validasi', 'Nama aset wajib diisi.');
+      AppAlert.alert('Validasi', 'Nama aset wajib diisi.');
       return;
     }
     const val = parseRawNumber(assetValue);
     if (val <= 0) {
-      Alert.alert('Validasi', 'Nilai taksiran harus lebih dari Rp0.');
+      AppAlert.alert('Validasi', 'Nilai taksiran harus lebih dari Rp0.');
       return;
     }
     setSaving(true);
@@ -180,7 +184,7 @@ export const ModuleFormScreen: React.FC = () => {
       notes: assetNotes.trim() || null,
     });
     setSaving(false);
-    if (error) Alert.alert('Gagal', error.message);
+    if (error) AppAlert.alert('Gagal', error.message);
     else {
       navigation.goBack();
       refresh();
@@ -189,7 +193,7 @@ export const ModuleFormScreen: React.FC = () => {
 
   async function handleCreateWallet() {
     if (!session?.user?.id || !walletName.trim()) {
-      Alert.alert('Validasi', 'Nama dompet bersama wajib diisi.');
+      AppAlert.alert('Validasi', 'Nama dompet bersama wajib diisi.');
       return;
     }
     setSaving(true);
@@ -241,7 +245,7 @@ export const ModuleFormScreen: React.FC = () => {
       navigation.goBack();
       refresh();
     } catch (err: any) {
-      Alert.alert('Gagal', err?.message || 'Gagal membuat dompet bersama');
+      AppAlert.alert('Gagal', err?.message || 'Gagal membuat dompet bersama');
     } finally {
       setSaving(false);
     }
@@ -249,7 +253,7 @@ export const ModuleFormScreen: React.FC = () => {
 
   async function handleJoinWallet() {
     if (!session?.user?.id || !inviteCode.trim()) {
-      Alert.alert('Validasi', 'Masukkan kode undangan.');
+      AppAlert.alert('Validasi', 'Masukkan kode undangan.');
       return;
     }
     setSaving(true);
@@ -260,28 +264,49 @@ export const ModuleFormScreen: React.FC = () => {
       });
       if (error) throw error;
       if (data && data.success === false) {
-        Alert.alert('Info', data.message || 'Kode tidak valid.');
+        AppAlert.alert('Info', data.message || 'Kode tidak valid.');
       } else {
         navigation.goBack();
         refresh();
       }
     } catch (err: any) {
-      Alert.alert('Gagal', err?.message || 'Gagal bergabung ke dompet bersama');
+      AppAlert.alert('Gagal', err?.message || 'Gagal bergabung ke dompet bersama');
     } finally {
       setSaving(false);
     }
   }
 
+  const headerTitle =
+    mode === 'budget'
+      ? 'Setel Anggaran'
+      : mode === 'category'
+      ? 'Tambah Kategori'
+      : mode === 'masterItem'
+      ? 'Tambah Barang'
+      : mode === 'asset'
+      ? 'Tambah Aset'
+      : mode === 'sharedCreate'
+      ? 'Buat Dompet Bersama'
+      : mode === 'sharedJoin'
+      ? 'Gabung Dompet Bersama'
+      : 'Formulir';
+
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      style={[styles.container, { backgroundColor: colors.bg }]}
+    <ScreenHeaderShell
+      blurKey="ModuleForm"
+      title={headerTitle}
+      subtitle="Lengkapi detail data di bawah ini"
     >
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-      >
+      {(contentTopPadding) => (
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          style={styles.container}
+        >
+          <ScrollView
+            contentContainerStyle={[styles.scrollContent, { paddingTop: contentTopPadding }]}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+          >
         <NeoCard>
           {mode === 'budget' ? (
             <>
@@ -387,7 +412,7 @@ export const ModuleFormScreen: React.FC = () => {
                 ]}
               />
               <NeoInput label="Nilai Taksiran (Rp)" prefix="Rp" keyboardType="numeric" value={assetValue} onChangeText={(v) => setAssetValue(formatNumberWithDots(v))} />
-              <NeoInput label="Tanggal Perolehan (YYYY-MM-DD)" placeholder="2026-12-01" value={assetDate} onChangeText={setAssetDate} />
+              <DatePickerField label="Tanggal Perolehan" value={assetDate} onChange={setAssetDate} />
               <NeoInput label="Catatan (Opsional)" value={assetNotes} onChangeText={setAssetNotes} />
               <View style={styles.footerRow}>
                 <NeoButton title="Batal" variant="secondary" onPress={() => navigation.goBack()} style={{ flex: 1 }} />
@@ -418,6 +443,8 @@ export const ModuleFormScreen: React.FC = () => {
         </NeoCard>
       </ScrollView>
     </KeyboardAvoidingView>
+      )}
+    </ScreenHeaderShell>
   );
 };
 

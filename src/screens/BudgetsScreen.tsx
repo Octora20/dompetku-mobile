@@ -5,10 +5,11 @@ import {
   ScrollView,
   RefreshControl,
   TouchableOpacity,
-  Alert,
   StyleSheet,
 } from 'react-native';
+import { AppAlert } from '../context/DialogContext';
 import { useNavigation } from '@react-navigation/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Plus, Edit3, Trash2 } from 'lucide-react-native';
 import { useAppData } from '../context/AppDataContext';
 import { useTheme } from '../context/ThemeContext';
@@ -20,6 +21,7 @@ import {
 } from '../lib/formatters';
 import { appFonts } from '../theme/glass';
 import { NeoButton, NeoCard } from '../components/ui/NeoUI';
+import { ScreenHeaderShell } from '../components/ScreenHeaderShell';
 
 export const BudgetsScreen: React.FC = () => {
   const navigation = useNavigation<any>();
@@ -33,6 +35,7 @@ export const BudgetsScreen: React.FC = () => {
   } = useAppData();
   const { theme } = useTheme();
   const { colors } = theme;
+  const insets = useSafeAreaInsets();
 
   const monthKey = getCurrentMonthKey();
 
@@ -50,7 +53,7 @@ export const BudgetsScreen: React.FC = () => {
 
   function handleDelete(id: string) {
     if (!session?.user?.id) return;
-    Alert.alert('Hapus Anggaran', 'Hapus batas anggaran kategori ini?', [
+    AppAlert.alert('Hapus Anggaran', 'Hapus batas anggaran kategori ini?', [
       { text: 'Batal', style: 'cancel' },
       {
         text: 'Hapus',
@@ -61,7 +64,7 @@ export const BudgetsScreen: React.FC = () => {
             .delete()
             .eq('id', id)
             .eq('user_id', session.user.id);
-          if (error) Alert.alert('Gagal', error.message);
+          if (error) AppAlert.alert('Gagal', error.message);
           else await refresh();
         },
       },
@@ -69,13 +72,18 @@ export const BudgetsScreen: React.FC = () => {
   }
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.bg }]}>
-      <ScrollView
-        contentContainerStyle={{ padding: 16, paddingBottom: 32, gap: 12 }}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.primary} />
-        }
-      >
+    <ScreenHeaderShell
+      blurKey="Budgets"
+      title="Anggaran Bulanan"
+      subtitle="Atur batas pengeluaran per kategori"
+    >
+      {(contentTopPadding) => (
+        <ScrollView
+          contentContainerStyle={{ padding: 16, paddingTop: contentTopPadding, paddingBottom: 32, gap: 12 }}
+          refreshControl={
+            <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.primary} />
+          }
+        >
         <NeoButton
           title="Setel Anggaran Baru"
           variant="primary"
@@ -85,7 +93,7 @@ export const BudgetsScreen: React.FC = () => {
 
         {budgets.length === 0 ? (
           <NeoCard style={{ padding: 28, alignItems: 'center' }}>
-            <Text style={{ fontSize: 13, fontWeight: '600', color: colors.textMuted }}>
+            <Text style={{ fontFamily: appFonts.semibold, fontSize: 13, fontWeight: '600', color: colors.textMuted }}>
               Belum ada anggaran bulanan yang disetel.
             </Text>
           </NeoCard>
@@ -174,7 +182,8 @@ export const BudgetsScreen: React.FC = () => {
           })
         )}
       </ScrollView>
-    </View>
+      )}
+    </ScreenHeaderShell>
   );
 };
 

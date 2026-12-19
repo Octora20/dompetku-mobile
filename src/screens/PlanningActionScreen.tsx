@@ -2,13 +2,24 @@ import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
+  TextInput,
+  TouchableOpacity,
   ScrollView,
-  Alert,
   KeyboardAvoidingView,
   Platform,
   StyleSheet,
 } from 'react-native';
+import {
+  CreditCard,
+  PlusCircle,
+  Receipt,
+  Target,
+  ArrowDownCircle,
+  ArrowUpCircle,
+} from 'lucide-react-native';
+import { AppAlert } from '../context/DialogContext';
 import { useNavigation, useRoute } from '@react-navigation/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppData } from '../context/AppDataContext';
 import { useTheme } from '../context/ThemeContext';
 import { supabase } from '../lib/supabase';
@@ -22,6 +33,8 @@ import {
 } from '../lib/formatters';
 import { appFonts, radius } from '../theme/glass';
 import { NeoButton, NeoCard, NeoInput, NeoPickerField } from '../components/ui/NeoUI';
+import { ScreenHeaderShell } from '../components/ScreenHeaderShell';
+import { DatePickerField } from '../components/DatePickerField';
 
 export type PlanningActionMode =
   | 'addObligation'
@@ -42,6 +55,7 @@ export const PlanningActionScreen: React.FC = () => {
   const { session, filteredAccounts, isBalanceHidden, refresh } = useAppData();
   const { theme } = useTheme();
   const { colors } = theme;
+  const insets = useSafeAreaInsets();
   const [saving, setSaving] = useState(false);
 
   // Add Obligation
@@ -115,12 +129,12 @@ export const PlanningActionScreen: React.FC = () => {
 
   async function handleCreateObligation() {
     if (!session?.user?.id || !oblName.trim()) {
-      Alert.alert('Validasi', 'Nama tagihan / utang wajib diisi.');
+      AppAlert.alert('Validasi', 'Nama tagihan / utang wajib diisi.');
       return;
     }
     const total = parseRawNumber(oblTotal);
     if (total <= 0) {
-      Alert.alert('Validasi', 'Nominal harus lebih dari Rp0.');
+      AppAlert.alert('Validasi', 'Nominal harus lebih dari Rp0.');
       return;
     }
     setSaving(true);
@@ -136,7 +150,7 @@ export const PlanningActionScreen: React.FC = () => {
       status: 'unpaid',
     });
     setSaving(false);
-    if (error) Alert.alert('Gagal', error.message);
+    if (error) AppAlert.alert('Gagal', error.message);
     else {
       navigation.goBack();
       refresh();
@@ -147,7 +161,7 @@ export const PlanningActionScreen: React.FC = () => {
     if (!obligation || !session?.user?.id) return;
     const val = parseRawNumber(payAmount);
     if (val <= 0 || val > Number(obligation.remaining_amount)) {
-      Alert.alert('Validasi', 'Nominal pembayaran tidak valid atau melebihi sisa tagihan.');
+      AppAlert.alert('Validasi', 'Nominal pembayaran tidak valid atau melebihi sisa tagihan.');
       return;
     }
 
@@ -167,7 +181,7 @@ export const PlanningActionScreen: React.FC = () => {
 
     if (oblErr) {
       setSaving(false);
-      Alert.alert('Gagal', oblErr.message);
+      AppAlert.alert('Gagal', oblErr.message);
       return;
     }
 
@@ -246,7 +260,7 @@ export const PlanningActionScreen: React.FC = () => {
     if (!obligation || !session?.user?.id) return;
     const val = parseRawNumber(addDebtAmt);
     if (val <= 0) {
-      Alert.alert('Validasi', 'Nominal tambahan utang harus lebih dari Rp0.');
+      AppAlert.alert('Validasi', 'Nominal tambahan utang harus lebih dari Rp0.');
       return;
     }
     setSaving(true);
@@ -266,7 +280,7 @@ export const PlanningActionScreen: React.FC = () => {
 
     if (error) {
       setSaving(false);
-      Alert.alert('Gagal', error.message);
+      AppAlert.alert('Gagal', error.message);
       return;
     }
 
@@ -290,13 +304,13 @@ export const PlanningActionScreen: React.FC = () => {
 
   async function handleCreateGoal() {
     if (!session?.user?.id || !goalName.trim()) {
-      Alert.alert('Validasi', 'Nama target tabungan wajib diisi.');
+      AppAlert.alert('Validasi', 'Nama target tabungan wajib diisi.');
       return;
     }
     const target = parseRawNumber(goalTarget);
     const curr = parseRawNumber(goalCurrent);
     if (target <= 0) {
-      Alert.alert('Validasi', 'Target dana harus lebih dari Rp0.');
+      AppAlert.alert('Validasi', 'Target dana harus lebih dari Rp0.');
       return;
     }
     setSaving(true);
@@ -309,7 +323,7 @@ export const PlanningActionScreen: React.FC = () => {
       status: curr >= target ? 'completed' : 'in_progress',
     });
     setSaving(false);
-    if (error) Alert.alert('Gagal', error.message);
+    if (error) AppAlert.alert('Gagal', error.message);
     else {
       navigation.goBack();
       refresh();
@@ -320,7 +334,7 @@ export const PlanningActionScreen: React.FC = () => {
     if (!goal || !session?.user?.id) return;
     const depVal = parseRawNumber(goalMutAmt);
     if (depVal <= 0) {
-      Alert.alert('Validasi', 'Nominal setoran harus lebih dari Rp0.');
+      AppAlert.alert('Validasi', 'Nominal setoran harus lebih dari Rp0.');
       return;
     }
     setSaving(true);
@@ -349,7 +363,7 @@ export const PlanningActionScreen: React.FC = () => {
       });
     }
     setSaving(false);
-    if (error) Alert.alert('Gagal', error.message);
+    if (error) AppAlert.alert('Gagal', error.message);
     else {
       navigation.goBack();
       refresh();
@@ -361,7 +375,7 @@ export const PlanningActionScreen: React.FC = () => {
     const withVal = parseRawNumber(goalMutAmt);
     const currSaved = Number(goal.current_amount || 0);
     if (withVal <= 0 || withVal > currSaved) {
-      Alert.alert('Validasi', 'Nominal penarikan melebihi saldo tabungan atau tidak valid.');
+      AppAlert.alert('Validasi', 'Nominal penarikan melebihi saldo tabungan atau tidak valid.');
       return;
     }
     setSaving(true);
@@ -390,174 +404,567 @@ export const PlanningActionScreen: React.FC = () => {
       });
     }
     setSaving(false);
-    if (error) Alert.alert('Gagal', error.message);
+    if (error) AppAlert.alert('Gagal', error.message);
     else {
       navigation.goBack();
       refresh();
     }
   }
 
+  const headerTitle =
+    mode === 'addObligation'
+      ? 'Tambah Tagihan / Utang'
+      : mode === 'payObligation'
+      ? 'Bayar Tagihan'
+      : mode === 'addDebt'
+      ? 'Tambah Utang'
+      : mode === 'history'
+      ? 'Riwayat Pembayaran'
+      : mode === 'addGoal'
+      ? 'Tambah Target Tabungan'
+      : mode === 'goalDeposit'
+      ? 'Setor Tabungan'
+      : mode === 'goalWithdraw'
+      ? 'Tarik Tabungan'
+      : 'Perencanaan Keuangan';
+
+  const heroMeta =
+    mode === 'addObligation'
+      ? {
+          color:
+            oblType === 'receivable'
+              ? colors.income
+              : oblType === 'installment'
+              ? colors.orange
+              : colors.danger,
+          Icon: Receipt,
+        }
+      : mode === 'payObligation'
+      ? { color: colors.primary, Icon: CreditCard }
+      : mode === 'addDebt'
+      ? { color: colors.orange, Icon: PlusCircle }
+      : mode === 'addGoal'
+      ? { color: colors.income, Icon: Target }
+      : mode === 'goalDeposit'
+      ? { color: colors.income, Icon: ArrowDownCircle }
+      : { color: colors.orange, Icon: ArrowUpCircle };
+  const HeroIcon = heroMeta.Icon;
+
+  const isFormMode = mode !== 'history';
+
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      style={[styles.container, { backgroundColor: colors.bg }]}
+    <ScreenHeaderShell
+      blurKey="PlanningAction"
+      title={headerTitle}
+      subtitle="Kelola tagihan, utang & target tabungan"
     >
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-      >
-        <NeoCard>
-          {mode === 'addObligation' ? (
-            <>
-              <NeoInput label="Nama Tagihan / Utang" placeholder="Contoh: Cicilan HP / Utang Teman" value={oblName} onChangeText={setOblName} />
-              <NeoPickerField
-                label="Jenis"
-                value={oblType}
-                onSelect={(v) => setOblType(v as any)}
-                options={[
-                  { value: 'debt', label: 'Utang' },
-                  { value: 'installment', label: 'Cicilan' },
-                  { value: 'bill', label: 'Tagihan Rutin' },
-                  { value: 'receivable', label: 'Piutang (Uang Dipinjam Orang)' },
-                ]}
-              />
-              <NeoInput label="Total Nominal (Rp)" prefix="Rp" keyboardType="numeric" value={oblTotal} onChangeText={(v) => setOblTotal(formatNumberWithDots(v))} />
-              <NeoInput label="Cicilan per Bulan (Opsional)" prefix="Rp" keyboardType="numeric" value={oblInstallment} onChangeText={(v) => setOblInstallment(formatNumberWithDots(v))} />
-              <NeoInput label="Jatuh Tempo (YYYY-MM-DD)" placeholder="2026-12-25" value={oblDueDate} onChangeText={setOblDueDate} />
-              <NeoInput label="Pihak Terkait (Opsional)" placeholder="Nama orang / bank" value={oblEntity} onChangeText={setOblEntity} />
-              <View style={styles.footerRow}>
-                <NeoButton title="Batal" variant="secondary" onPress={() => navigation.goBack()} style={{ flex: 1 }} />
-                <NeoButton title="Simpan" variant="yellow" onPress={handleCreateObligation} loading={saving} style={{ flex: 1.3 }} />
-              </View>
-            </>
-          ) : null}
+      {(contentTopPadding) => (
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          style={styles.container}
+        >
+          <ScrollView
+            contentContainerStyle={[
+              styles.scrollContent,
+              { paddingTop: contentTopPadding + 6, paddingBottom: isFormMode ? 110 : 36 },
+            ]}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+          >
+            {mode === 'history' ? (
+              <NeoCard>
+                {histLoading ? (
+                  <Text style={[styles.emptyText, { color: colors.textMuted }]}>Memuat riwayat...</Text>
+                ) : histList.length === 0 ? (
+                  <Text style={[styles.emptyText, { color: colors.textMuted }]}>
+                    Belum ada riwayat pembayaran.
+                  </Text>
+                ) : (
+                  histList.map((h) => (
+                    <View
+                      key={h.id}
+                      style={[styles.histRow, { borderBottomColor: colors.divider }]}
+                    >
+                      <View>
+                        <Text style={{ fontSize: 12, fontWeight: '700', color: colors.text }}>
+                          {formatDate(h.payment_date)}
+                        </Text>
+                        <Text style={{ fontSize: 11, fontWeight: '500', color: colors.textMuted }}>
+                          {h.notes || 'Cicilan'}
+                        </Text>
+                      </View>
+                      <Text style={{ fontSize: 13, fontWeight: '800', color: colors.incomeText }}>
+                        {formatRupiah(h.amount, isBalanceHidden)}
+                      </Text>
+                    </View>
+                  ))
+                )}
+              </NeoCard>
+            ) : null}
 
-          {mode === 'payObligation' ? (
-            <>
-              <NeoInput label="Nominal Pembayaran (Rp)" prefix="Rp" keyboardType="numeric" value={payAmount} onChangeText={(v) => setPayAmount(formatNumberWithDots(v))} />
-              <NeoPickerField
-                label="Rekening Sumber"
-                value={payAccId}
-                onSelect={setPayAccId}
-                options={filteredAccounts.map((a) => ({ value: a.id, label: a.name, subtitle: formatRupiah(a.current_balance, isBalanceHidden) }))}
-              />
-              <NeoInput label="Tanggal Bayar (YYYY-MM-DD)" value={payDate} onChangeText={setPayDate} />
-              <NeoInput label="Catatan (Opsional)" value={payNotes} onChangeText={setPayNotes} />
-              <View style={styles.footerRow}>
-                <NeoButton title="Batal" variant="secondary" onPress={() => navigation.goBack()} style={{ flex: 1 }} />
-                <NeoButton title="Konfirmasi Bayar" variant="yellow" onPress={handlePaySubmit} loading={saving} style={{ flex: 1.4 }} />
-              </View>
-            </>
-          ) : null}
+            {mode === 'addObligation' ? (
+              <>
+                <View style={styles.heroWrap}>
+                  <View style={[styles.heroIcon, { backgroundColor: heroMeta.color }]}>
+                    <HeroIcon size={26} color="#FFFFFF" strokeWidth={2.2} />
+                  </View>
+                  <TextInput
+                    style={[styles.heroNameInput, { color: colors.text }]}
+                    placeholder="Nama tagihan / utang..."
+                    placeholderTextColor={colors.placeholder}
+                    value={oblName}
+                    onChangeText={setOblName}
+                    textAlign="center"
+                  />
+                  <View style={styles.heroAmountRow}>
+                    <Text style={[styles.heroPrefix, { color: colors.textSecondary }]}>Rp</Text>
+                    <TextInput
+                      style={[styles.heroAmountInput, { color: colors.text }]}
+                      placeholder="0"
+                      placeholderTextColor={colors.placeholder}
+                      keyboardType="numeric"
+                      value={oblTotal}
+                      onChangeText={(v) => setOblTotal(formatNumberWithDots(v))}
+                    />
+                  </View>
+                </View>
 
-          {mode === 'addDebt' ? (
-            <>
-              <NeoInput label="Nominal Tambahan (Rp)" prefix="Rp" keyboardType="numeric" value={addDebtAmt} onChangeText={(v) => setAddDebtAmt(formatNumberWithDots(v))} />
-              <NeoPickerField
-                label="Masuk ke Rekening (Opsional)"
-                value={addDebtAccId}
-                onSelect={setAddDebtAccId}
-                options={[
-                  { value: '', label: 'Hanya catat saldo utang' },
-                  ...filteredAccounts.map((a) => ({ value: a.id, label: a.name })),
-                ]}
-              />
-              <NeoInput label="Tanggal (YYYY-MM-DD)" value={addDebtDate} onChangeText={setAddDebtDate} />
-              <NeoInput label="Keperluan / Keterangan" value={addDebtNotes} onChangeText={setAddDebtNotes} />
-              <View style={styles.footerRow}>
-                <NeoButton title="Batal" variant="secondary" onPress={() => navigation.goBack()} style={{ flex: 1 }} />
-                <NeoButton title="Simpan Tambahan" variant="yellow" onPress={handleAddDebtSubmit} loading={saving} style={{ flex: 1.4 }} />
-              </View>
-            </>
-          ) : null}
-
-          {mode === 'history' ? (
-            histLoading ? (
-              <Text style={[styles.emptyText, { color: colors.textMuted }]}>Memuat riwayat...</Text>
-            ) : histList.length === 0 ? (
-              <Text style={[styles.emptyText, { color: colors.textMuted }]}>
-                Belum ada riwayat pembayaran.
-              </Text>
-            ) : (
-              histList.map((h) => (
                 <View
-                  key={h.id}
-                  style={[styles.histRow, { borderBottomColor: colors.divider }]}
+                  style={[
+                    styles.segTrack,
+                    { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
+                  ]}
                 >
-                  <View>
-                    <Text style={{ fontSize: 12, fontWeight: '700', color: colors.text }}>
-                      {formatDate(h.payment_date)}
+                  {(
+                    [
+                      { key: 'debt', label: 'Utang' },
+                      { key: 'installment', label: 'Cicilan' },
+                      { key: 'bill', label: 'Tagihan' },
+                      { key: 'receivable', label: 'Piutang' },
+                    ] as const
+                  ).map((item) => {
+                    const active = oblType === item.key;
+                    return (
+                      <TouchableOpacity
+                        key={item.key}
+                        onPress={() => setOblType(item.key)}
+                        style={[
+                          styles.segItem,
+                          active && {
+                            backgroundColor: colors.primarySoft,
+                            borderColor: colors.primary,
+                            borderWidth: 1,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.segLabel,
+                            { color: active ? colors.primary : colors.textSecondary },
+                          ]}
+                        >
+                          {item.label}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+
+                <NeoCard style={styles.groupCard}>
+                  <View style={[styles.groupRow, { borderBottomColor: colors.divider }]}>
+                    <Text style={[styles.rowLabel, { color: colors.textSecondary }]}>
+                      Cicilan / Bln
                     </Text>
-                    <Text style={{ fontSize: 11, fontWeight: '500', color: colors.textMuted }}>
-                      {h.notes || 'Cicilan'}
+                    <View style={styles.inlineAmtWrap}>
+                      <Text style={[styles.inlinePrefix, { color: colors.textMuted }]}>Rp</Text>
+                      <TextInput
+                        style={[styles.rowInput, { color: colors.text }]}
+                        placeholder="Opsional"
+                        placeholderTextColor={colors.placeholder}
+                        keyboardType="numeric"
+                        value={oblInstallment}
+                        onChangeText={(v) => setOblInstallment(formatNumberWithDots(v))}
+                        textAlign="right"
+                      />
+                    </View>
+                  </View>
+                  <View style={[styles.groupRow, { borderBottomColor: colors.divider }]}>
+                    <Text style={[styles.rowLabel, { color: colors.textSecondary }]}>
+                      Jatuh Tempo
+                    </Text>
+                    <View style={{ flex: 1, alignItems: 'flex-end' }}>
+                      <DatePickerField label="" value={oblDueDate} onChange={setOblDueDate} />
+                    </View>
+                  </View>
+                  <View style={[styles.groupRow, styles.groupRowLast]}>
+                    <Text style={[styles.rowLabel, { color: colors.textSecondary }]}>
+                      Pihak Terkait
+                    </Text>
+                    <TextInput
+                      style={[styles.rowInput, { color: colors.text }]}
+                      placeholder="Opsional"
+                      placeholderTextColor={colors.placeholder}
+                      value={oblEntity}
+                      onChangeText={setOblEntity}
+                      textAlign="right"
+                    />
+                  </View>
+                </NeoCard>
+              </>
+            ) : null}
+
+            {mode === 'addGoal' ? (
+              <>
+                <View style={styles.heroWrap}>
+                  <View style={[styles.heroIcon, { backgroundColor: heroMeta.color }]}>
+                    <HeroIcon size={26} color="#FFFFFF" strokeWidth={2.2} />
+                  </View>
+                  <TextInput
+                    style={[styles.heroNameInput, { color: colors.text }]}
+                    placeholder="Nama target tabungan..."
+                    placeholderTextColor={colors.placeholder}
+                    value={goalName}
+                    onChangeText={setGoalName}
+                    textAlign="center"
+                  />
+                  <View style={styles.heroAmountRow}>
+                    <Text style={[styles.heroPrefix, { color: colors.textSecondary }]}>Rp</Text>
+                    <TextInput
+                      style={[styles.heroAmountInput, { color: colors.text }]}
+                      placeholder="0"
+                      placeholderTextColor={colors.placeholder}
+                      keyboardType="numeric"
+                      value={goalTarget}
+                      onChangeText={(v) => setGoalTarget(formatNumberWithDots(v))}
+                    />
+                  </View>
+                </View>
+
+                <NeoCard style={styles.groupCard}>
+                  <View style={[styles.groupRow, { borderBottomColor: colors.divider }]}>
+                    <Text style={[styles.rowLabel, { color: colors.textSecondary }]}>
+                      Saldo Awal
+                    </Text>
+                    <View style={styles.inlineAmtWrap}>
+                      <Text style={[styles.inlinePrefix, { color: colors.textMuted }]}>Rp</Text>
+                      <TextInput
+                        style={[styles.rowInput, { color: colors.text }]}
+                        placeholder="0"
+                        placeholderTextColor={colors.placeholder}
+                        keyboardType="numeric"
+                        value={goalCurrent}
+                        onChangeText={(v) => setGoalCurrent(formatNumberWithDots(v))}
+                        textAlign="right"
+                      />
+                    </View>
+                  </View>
+                  <View style={[styles.groupRow, styles.groupRowLast]}>
+                    <Text style={[styles.rowLabel, { color: colors.textSecondary }]}>
+                      Tanggal Target
+                    </Text>
+                    <View style={{ flex: 1, alignItems: 'flex-end' }}>
+                      <DatePickerField label="" value={goalDate} onChange={setGoalDate} />
+                    </View>
+                  </View>
+                </NeoCard>
+              </>
+            ) : null}
+
+            {mode === 'payObligation' ? (
+              <>
+                <View style={styles.heroWrap}>
+                  <View style={[styles.heroIcon, { backgroundColor: heroMeta.color }]}>
+                    <HeroIcon size={26} color="#FFFFFF" strokeWidth={2.2} />
+                  </View>
+                  <Text style={[styles.heroStaticTitle, { color: colors.textSecondary }]}>
+                    {obligation?.name || 'Bayar Tagihan'}
+                  </Text>
+                  <View style={styles.heroAmountRow}>
+                    <Text style={[styles.heroPrefix, { color: colors.textSecondary }]}>Rp</Text>
+                    <TextInput
+                      style={[styles.heroAmountInput, { color: colors.text }]}
+                      placeholder="0"
+                      placeholderTextColor={colors.placeholder}
+                      keyboardType="numeric"
+                      value={payAmount}
+                      onChangeText={(v) => setPayAmount(formatNumberWithDots(v))}
+                    />
+                  </View>
+                </View>
+
+                <NeoCard style={styles.groupCard}>
+                  <View style={{ paddingHorizontal: 14, paddingTop: 10 }}>
+                    <NeoPickerField
+                      label="Rekening Sumber"
+                      value={payAccId}
+                      onSelect={setPayAccId}
+                      options={filteredAccounts.map((a) => ({
+                        value: a.id,
+                        label: a.name,
+                        subtitle: formatRupiah(a.current_balance, isBalanceHidden),
+                      }))}
+                    />
+                    <DatePickerField label="Tanggal Bayar" value={payDate} onChange={setPayDate} />
+                    <NeoInput label="Catatan (Opsional)" value={payNotes} onChangeText={setPayNotes} />
+                  </View>
+                </NeoCard>
+              </>
+            ) : null}
+
+            {mode === 'addDebt' ? (
+              <>
+                <View style={styles.heroWrap}>
+                  <View style={[styles.heroIcon, { backgroundColor: heroMeta.color }]}>
+                    <HeroIcon size={26} color="#FFFFFF" strokeWidth={2.2} />
+                  </View>
+                  <Text style={[styles.heroStaticTitle, { color: colors.textSecondary }]}>
+                    {obligation?.name || 'Tambah Utang'}
+                  </Text>
+                  <View style={styles.heroAmountRow}>
+                    <Text style={[styles.heroPrefix, { color: colors.textSecondary }]}>Rp</Text>
+                    <TextInput
+                      style={[styles.heroAmountInput, { color: colors.text }]}
+                      placeholder="0"
+                      placeholderTextColor={colors.placeholder}
+                      keyboardType="numeric"
+                      value={addDebtAmt}
+                      onChangeText={(v) => setAddDebtAmt(formatNumberWithDots(v))}
+                    />
+                  </View>
+                </View>
+
+                <NeoCard style={styles.groupCard}>
+                  <View style={{ paddingHorizontal: 14, paddingTop: 10 }}>
+                    <NeoPickerField
+                      label="Masuk ke Rekening (Opsional)"
+                      value={addDebtAccId}
+                      onSelect={setAddDebtAccId}
+                      options={[
+                        { value: '', label: 'Hanya catat saldo utang' },
+                        ...filteredAccounts.map((a) => ({ value: a.id, label: a.name })),
+                      ]}
+                    />
+                    <DatePickerField label="Tanggal" value={addDebtDate} onChange={setAddDebtDate} />
+                    <NeoInput label="Keperluan / Keterangan" value={addDebtNotes} onChangeText={setAddDebtNotes} />
+                  </View>
+                </NeoCard>
+              </>
+            ) : null}
+
+            {mode === 'goalDeposit' || mode === 'goalWithdraw' ? (
+              <>
+                <View style={styles.heroWrap}>
+                  <View style={[styles.heroIcon, { backgroundColor: heroMeta.color }]}>
+                    <HeroIcon size={26} color="#FFFFFF" strokeWidth={2.2} />
+                  </View>
+                  <Text style={[styles.heroStaticTitle, { color: colors.textSecondary }]}>
+                    {goal?.name || (mode === 'goalDeposit' ? 'Setor Tabungan' : 'Tarik Tabungan')}
+                  </Text>
+                  <View style={styles.heroAmountRow}>
+                    <Text style={[styles.heroPrefix, { color: colors.textSecondary }]}>Rp</Text>
+                    <TextInput
+                      style={[styles.heroAmountInput, { color: colors.text }]}
+                      placeholder="0"
+                      placeholderTextColor={colors.placeholder}
+                      keyboardType="numeric"
+                      value={goalMutAmt}
+                      onChangeText={(v) => setGoalMutAmt(formatNumberWithDots(v))}
+                    />
+                  </View>
+                </View>
+
+                <NeoCard style={styles.groupCard}>
+                  <View style={{ paddingHorizontal: 14, paddingTop: 10 }}>
+                    <NeoPickerField
+                      label={mode === 'goalDeposit' ? 'Ambil dari Rekening' : 'Masukkan ke Rekening'}
+                      value={goalMutAccId}
+                      onSelect={setGoalMutAccId}
+                      options={filteredAccounts.map((a) => ({
+                        value: a.id,
+                        label: a.name,
+                        subtitle: formatRupiah(a.current_balance, isBalanceHidden),
+                      }))}
+                    />
+                    <Text style={{ fontSize: 11, fontWeight: '500', color: colors.textMuted, marginBottom: 12 }}>
+                      Mutasi tabungan dicatat sebagai Transfer agar tidak memengaruhi Total Pengeluaran/Pemasukan.
                     </Text>
                   </View>
-                  <Text style={{ fontSize: 13, fontWeight: '800', color: colors.incomeText }}>
-                    {formatRupiah(h.amount, isBalanceHidden)}
-                  </Text>
-                </View>
-              ))
-            )
-          ) : null}
+                </NeoCard>
+              </>
+            ) : null}
+          </ScrollView>
 
-          {mode === 'addGoal' ? (
-            <>
-              <NeoInput label="Nama Target" placeholder="Contoh: Dana Darurat / Nikah" value={goalName} onChangeText={setGoalName} />
-              <NeoInput label="Target Dana (Rp)" prefix="Rp" keyboardType="numeric" value={goalTarget} onChangeText={(v) => setGoalTarget(formatNumberWithDots(v))} />
-              <NeoInput label="Saldo Awal (Rp)" prefix="Rp" keyboardType="numeric" value={goalCurrent} onChangeText={(v) => setGoalCurrent(formatNumberWithDots(v))} />
-              <NeoInput label="Tanggal Target (YYYY-MM-DD)" placeholder="2027-09-30" value={goalDate} onChangeText={setGoalDate} />
-              <View style={styles.footerRow}>
-                <NeoButton title="Batal" variant="secondary" onPress={() => navigation.goBack()} style={{ flex: 1 }} />
-                <NeoButton title="Buat Target" variant="yellow" onPress={handleCreateGoal} loading={saving} style={{ flex: 1.3 }} />
-              </View>
-            </>
-          ) : null}
-
-          {mode === 'goalDeposit' || mode === 'goalWithdraw' ? (
-            <>
-              <NeoInput
-                label="Nominal (Rp)"
-                prefix="Rp"
-                keyboardType="numeric"
-                value={goalMutAmt}
-                onChangeText={(v) => setGoalMutAmt(formatNumberWithDots(v))}
+          {isFormMode ? (
+            <View
+              style={[
+                styles.bottomBar,
+                {
+                  paddingBottom: Math.max(insets.bottom, 12),
+                  backgroundColor: theme.isDark
+                    ? 'rgba(18, 19, 24, 0.92)'
+                    : 'rgba(238, 242, 248, 0.92)',
+                  borderTopColor: colors.border,
+                },
+              ]}
+            >
+              <NeoButton
+                title="Batal"
+                variant="secondary"
+                onPress={() => navigation.goBack()}
+                style={{ flex: 1, borderRadius: radius.pill }}
               />
-              <NeoPickerField
-                label={mode === 'goalDeposit' ? 'Ambil dari Rekening' : 'Masukkan ke Rekening'}
-                value={goalMutAccId}
-                onSelect={setGoalMutAccId}
-                options={filteredAccounts.map((a) => ({
-                  value: a.id,
-                  label: a.name,
-                  subtitle: formatRupiah(a.current_balance, isBalanceHidden),
-                }))}
+              <NeoButton
+                title={
+                  mode === 'addObligation'
+                    ? 'Simpan Tagihan'
+                    : mode === 'addGoal'
+                    ? 'Simpan Target'
+                    : mode === 'payObligation'
+                    ? 'Konfirmasi Bayar'
+                    : mode === 'addDebt'
+                    ? 'Simpan Tambahan'
+                    : mode === 'goalDeposit'
+                    ? 'Simpan Setoran'
+                    : 'Tarik Dana'
+                }
+                variant="primary"
+                onPress={
+                  mode === 'addObligation'
+                    ? handleCreateObligation
+                    : mode === 'addGoal'
+                    ? handleCreateGoal
+                    : mode === 'payObligation'
+                    ? handlePaySubmit
+                    : mode === 'addDebt'
+                    ? handleAddDebtSubmit
+                    : mode === 'goalDeposit'
+                    ? handleDepositGoal
+                    : handleWithdrawGoal
+                }
+                loading={saving}
+                style={{ flex: 1.4, borderRadius: radius.pill }}
               />
-              <Text style={{ fontSize: 11, fontWeight: '500', color: colors.textMuted, marginBottom: 12 }}>
-                Mutasi tabungan dicatat sebagai Transfer agar tidak memengaruhi Total Pengeluaran/Pemasukan.
-              </Text>
-              <View style={styles.footerRow}>
-                <NeoButton title="Batal" variant="secondary" onPress={() => navigation.goBack()} style={{ flex: 1 }} />
-                <NeoButton
-                  title={mode === 'goalDeposit' ? 'Simpan Setoran' : 'Tarik Dana'}
-                  variant="primary"
-                  onPress={mode === 'goalDeposit' ? handleDepositGoal : handleWithdrawGoal}
-                  loading={saving}
-                  style={{ flex: 1.4 }}
-                />
-              </View>
-            </>
+            </View>
           ) : null}
-        </NeoCard>
-      </ScrollView>
-    </KeyboardAvoidingView>
+        </KeyboardAvoidingView>
+      )}
+    </ScreenHeaderShell>
   );
 };
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  scrollContent: { padding: 16, paddingBottom: 36 },
-  footerRow: { flexDirection: 'row', gap: 10, marginTop: 6 },
+  scrollContent: { paddingHorizontal: 16 },
+  heroWrap: {
+    alignItems: 'center',
+    paddingVertical: 14,
+    marginBottom: 8,
+  },
+  heroIcon: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 12,
+  },
+  heroNameInput: {
+    fontFamily: appFonts.semibold,
+    fontSize: 16,
+    width: '90%',
+    paddingVertical: 4,
+    marginBottom: 6,
+  },
+  heroStaticTitle: {
+    fontFamily: appFonts.semibold,
+    fontSize: 15,
+    marginBottom: 6,
+  },
+  heroAmountRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  heroPrefix: {
+    fontFamily: appFonts.bold,
+    fontSize: 22,
+    marginRight: 6,
+  },
+  heroAmountInput: {
+    fontFamily: appFonts.extrabold,
+    fontSize: 36,
+    minWidth: 64,
+    paddingHorizontal: 6,
+    paddingVertical: 4,
+    textAlignVertical: 'center',
+  },
+  segTrack: {
+    flexDirection: 'row',
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    padding: 4,
+    marginBottom: 16,
+  },
+  segItem: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 8,
+    borderRadius: radius.pill,
+  },
+  segLabel: {
+    fontFamily: appFonts.bold,
+    fontSize: 12,
+  },
+  groupCard: {
+    padding: 0,
+    overflow: 'hidden',
+  },
+  groupRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    gap: 12,
+  },
+  groupRowLast: {
+    borderBottomWidth: 0,
+  },
+  rowLabel: {
+    fontFamily: appFonts.semibold,
+    fontSize: 13,
+    minWidth: 96,
+  },
+  rowInput: {
+    flex: 1,
+    fontFamily: appFonts.semibold,
+    fontSize: 13,
+    paddingVertical: 0,
+  },
+  inlineAmtWrap: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: 4,
+  },
+  inlinePrefix: {
+    fontFamily: appFonts.semibold,
+    fontSize: 13,
+  },
+  bottomBar: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    flexDirection: 'row',
+    gap: 10,
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
   emptyText: {
     fontFamily: appFonts.medium,
     fontSize: 12,

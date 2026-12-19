@@ -64,6 +64,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const registerBlurTarget = useCallback(
     (key: string, node: React.ComponentRef<typeof View> | null) => {
+      if (!node) return;
       setBlurTargets((prev) => {
         if (prev[key]?.current === node) return prev;
         return { ...prev, [key]: { current: node } };

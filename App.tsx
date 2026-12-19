@@ -13,6 +13,7 @@ import {
 } from '@expo-google-fonts/inter';
 import { AppDataProvider } from './src/context/AppDataContext';
 import { ThemeProvider, useTheme } from './src/context/ThemeContext';
+import { DialogProvider } from './src/context/DialogContext';
 import { AppNavigator } from './src/navigation/AppNavigator';
 import { radius } from './src/theme/glass';
 
@@ -73,9 +74,11 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <ThemeProvider>
-        <AppDataProvider>
-          <AppRoot fontsLoaded={fontsLoaded} />
-        </AppDataProvider>
+        <DialogProvider>
+          <AppDataProvider>
+            <AppRoot fontsLoaded={fontsLoaded} />
+          </AppDataProvider>
+        </DialogProvider>
       </ThemeProvider>
     </SafeAreaProvider>
   );

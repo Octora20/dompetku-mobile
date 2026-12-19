@@ -9,6 +9,7 @@ import {
   StyleSheet,
 } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowUpRight, ArrowDownRight, HelpCircle, Eye } from 'lucide-react-native';
 import { useAppData } from '../context/AppDataContext';
 import { useTheme } from '../context/ThemeContext';
@@ -21,7 +22,9 @@ import {
   parseRawNumber,
 } from '../lib/formatters';
 import { appFonts, radius } from '../theme/glass';
+import { DatePickerField } from '../components/DatePickerField';
 import { NeoButton, NeoCard, NeoInput, NeoPickerField } from '../components/ui/NeoUI';
+import { ScreenHeaderShell } from '../components/ScreenHeaderShell';
 import { getCategoryIconComponent } from '../lib/categoryIcons';
 
 export const ReconcileAccountScreen: React.FC = () => {
@@ -33,6 +36,7 @@ export const ReconcileAccountScreen: React.FC = () => {
     useAppData();
   const { theme } = useTheme();
   const { colors } = theme;
+  const insets = useSafeAreaInsets();
 
   const [actualBalanceInput, setActualBalanceInput] = useState(
     reconcileAcc ? formatNumberWithDots(reconcileAcc.current_balance) : '0'
@@ -132,15 +136,21 @@ export const ReconcileAccountScreen: React.FC = () => {
   }
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      style={[styles.container, { backgroundColor: colors.bg }]}
+    <ScreenHeaderShell
+      blurKey="ReconcileAccount"
+      title="Rekonsiliasi Saldo"
+      subtitle="Sesuaikan saldo tercatat dengan saldo nyata"
     >
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-      >
+      {(contentTopPadding) => (
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          style={styles.container}
+        >
+          <ScrollView
+            contentContainerStyle={[styles.scrollContent, { paddingTop: contentTopPadding }]}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+          >
         <NeoCard>
           <Text style={[styles.subHeader, { color: colors.textSecondary }]}>
             {reconcileAcc?.name} • {reconcileAcc?.bank_name}
@@ -341,11 +351,11 @@ export const ReconcileAccountScreen: React.FC = () => {
                       setTxAmount(formatNumberWithDots(v));
                     }}
                   />
-                  <NeoInput
+                  <DatePickerField
                     label="Tanggal Transaksi Sebenarnya"
                     value={txDate}
-                    onChangeText={setTxDate}
-                    placeholder="YYYY-MM-DD"
+                    onChange={setTxDate}
+                    placeholder="dd-mm-yyyy"
                   />
                   <NeoInput
                     label="Deskripsi / Catatan"
@@ -365,11 +375,11 @@ export const ReconcileAccountScreen: React.FC = () => {
                     },
                   ]}
                 >
-                  <NeoInput
+                  <DatePickerField
                     label="Tanggal Penyesuaian"
                     value={txDate}
-                    onChangeText={setTxDate}
-                    placeholder="YYYY-MM-DD"
+                    onChange={setTxDate}
+                    placeholder="dd-mm-yyyy"
                   />
                   <NeoInput
                     label="Catatan Penyesuaian"
@@ -460,6 +470,8 @@ export const ReconcileAccountScreen: React.FC = () => {
         </NeoCard>
       </ScrollView>
     </KeyboardAvoidingView>
+      )}
+    </ScreenHeaderShell>
   );
 };
 

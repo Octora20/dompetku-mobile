@@ -5,16 +5,18 @@ import {
   ScrollView,
   RefreshControl,
   TouchableOpacity,
-  Alert,
   StyleSheet,
 } from 'react-native';
+import { AppAlert } from '../context/DialogContext';
 import { useNavigation } from '@react-navigation/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Plus, Trash2 } from 'lucide-react-native';
 import { useAppData } from '../context/AppDataContext';
 import { useTheme } from '../context/ThemeContext';
 import { supabase } from '../lib/supabase';
 import { appFonts, radius } from '../theme/glass';
 import { NeoBadge, NeoButton, NeoCard } from '../components/ui/NeoUI';
+import { ScreenHeaderShell } from '../components/ScreenHeaderShell';
 import { getCategoryIconComponent } from '../lib/categoryIcons';
 
 export const CategoriesScreen: React.FC = () => {
@@ -22,13 +24,14 @@ export const CategoriesScreen: React.FC = () => {
   const { session, categories, refresh, refreshing } = useAppData();
   const { theme } = useTheme();
   const { colors } = theme;
+  const insets = useSafeAreaInsets();
 
   const expenseCats = categories.filter((c) => c.type === 'expense');
   const incomeCats = categories.filter((c) => c.type === 'income');
 
   function handleDelete(id: string, catName: string) {
     if (!session?.user?.id) return;
-    Alert.alert('Hapus Kategori', `Hapus kategori "${catName}"?`, [
+    AppAlert.alert('Hapus Kategori', `Hapus kategori "${catName}"?`, [
       { text: 'Batal', style: 'cancel' },
       {
         text: 'Hapus',
@@ -39,7 +42,7 @@ export const CategoriesScreen: React.FC = () => {
             .delete()
             .eq('id', id)
             .eq('user_id', session.user.id);
-          if (error) Alert.alert('Gagal', error.message);
+          if (error) AppAlert.alert('Gagal', error.message);
           else await refresh();
         },
       },
@@ -47,13 +50,18 @@ export const CategoriesScreen: React.FC = () => {
   }
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.bg }]}>
-      <ScrollView
-        contentContainerStyle={{ padding: 16, paddingBottom: 32, gap: 14 }}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.primary} />
-        }
-      >
+    <ScreenHeaderShell
+      blurKey="Categories"
+      title="Kategori Keuangan"
+      subtitle="Kelola kategori pemasukan & pengeluaran"
+    >
+      {(contentTopPadding) => (
+        <ScrollView
+          contentContainerStyle={{ padding: 16, paddingTop: contentTopPadding, paddingBottom: 32, gap: 14 }}
+          refreshControl={
+            <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.primary} />
+          }
+        >
         <NeoButton
           title="Tambah Kategori Baru"
           variant="primary"
@@ -161,7 +169,8 @@ export const CategoriesScreen: React.FC = () => {
           </View>
         </NeoCard>
       </ScrollView>
-    </View>
+      )}
+    </ScreenHeaderShell>
   );
 };
 

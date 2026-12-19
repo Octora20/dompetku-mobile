@@ -2,18 +2,20 @@ import React, { useState } from 'react';
 import {
   View,
   ScrollView,
-  Alert,
   KeyboardAvoidingView,
   Platform,
   StyleSheet,
 } from 'react-native';
+import { AppAlert } from '../context/DialogContext';
 import { useNavigation, useRoute } from '@react-navigation/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppData } from '../context/AppDataContext';
 import { useTheme } from '../context/ThemeContext';
 import { supabase } from '../lib/supabase';
 import { Account } from '../types/database';
 import { formatNumberWithDots, parseRawNumber } from '../lib/formatters';
 import { NeoButton, NeoCard, NeoInput, NeoPickerField } from '../components/ui/NeoUI';
+import { ScreenHeaderShell } from '../components/ScreenHeaderShell';
 
 export const AccountFormScreen: React.FC = () => {
   const navigation = useNavigation<any>();
@@ -23,6 +25,7 @@ export const AccountFormScreen: React.FC = () => {
   const { session, refresh } = useAppData();
   const { theme } = useTheme();
   const { colors } = theme;
+  const insets = useSafeAreaInsets();
 
   const [accName, setAccName] = useState(editingAcc?.name || '');
   const [bankName, setBankName] = useState(editingAcc?.bank_name || '');
@@ -35,7 +38,7 @@ export const AccountFormScreen: React.FC = () => {
 
   async function handleSaveAccount() {
     if (!session?.user?.id || !accName.trim()) {
-      Alert.alert('Validasi', 'Nama rekening wajib diisi.');
+      AppAlert.alert('Validasi', 'Nama rekening wajib diisi.');
       return;
     }
     setSaving(true);
@@ -53,7 +56,7 @@ export const AccountFormScreen: React.FC = () => {
         .eq('user_id', session.user.id);
       setSaving(false);
       if (error) {
-        Alert.alert('Gagal', error.message);
+        AppAlert.alert('Gagal', error.message);
       } else {
         navigation.goBack();
         refresh();
@@ -72,7 +75,7 @@ export const AccountFormScreen: React.FC = () => {
       });
       setSaving(false);
       if (error) {
-        Alert.alert('Gagal', error.message);
+        AppAlert.alert('Gagal', error.message);
       } else {
         navigation.goBack();
         refresh();
@@ -81,15 +84,21 @@ export const AccountFormScreen: React.FC = () => {
   }
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      style={[styles.container, { backgroundColor: colors.bg }]}
+    <ScreenHeaderShell
+      blurKey="AccountForm"
+      title={editingAcc ? 'Edit Rekening' : 'Tambah Rekening Baru'}
+      subtitle="Atur detail bank, e-wallet atau kas tunai"
     >
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-      >
+      {(contentTopPadding) => (
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          style={styles.container}
+        >
+          <ScrollView
+            contentContainerStyle={[styles.scrollContent, { paddingTop: contentTopPadding }]}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+          >
         <NeoCard>
           <NeoInput
             label="Nama Rekening"
@@ -149,6 +158,8 @@ export const AccountFormScreen: React.FC = () => {
         </NeoCard>
       </ScrollView>
     </KeyboardAvoidingView>
+      )}
+    </ScreenHeaderShell>
   );
 };
 

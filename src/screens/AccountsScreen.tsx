@@ -5,9 +5,9 @@ import {
   ScrollView,
   RefreshControl,
   TouchableOpacity,
-  Alert,
   StyleSheet,
 } from 'react-native';
+import { AppAlert } from '../context/DialogContext';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import {
@@ -70,7 +70,7 @@ export const AccountsScreen: React.FC = () => {
 
   function handleArchiveAccount(acc: Account) {
     if (!session?.user?.id) return;
-    Alert.alert(
+    AppAlert.alert(
       'Arsipkan Rekening',
       `Apakah Anda yakin ingin menghapus / mengarsipkan "${acc.name}"?`,
       [
@@ -84,7 +84,7 @@ export const AccountsScreen: React.FC = () => {
               .update({ status: 'archived', updated_at: new Date().toISOString() })
               .eq('id', acc.id)
               .eq('user_id', session.user.id);
-            if (error) Alert.alert('Gagal', error.message);
+            if (error) AppAlert.alert('Gagal', error.message);
             else await refresh();
           },
         },

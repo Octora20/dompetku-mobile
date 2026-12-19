@@ -60,32 +60,47 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const fetchAllData = useCallback(async (userId: string, activeSession?: Session | null) => {
     try {
       const currentSession = activeSession ?? session;
-      const { data: profile } = await supabase
-        .from('profiles')
-        .select('id')
-        .eq('id', userId)
-        .maybeSingle();
 
-      if (!profile && currentSession?.user) {
-        await supabase.from('profiles').upsert(
-          {
-            id: userId,
-            email: currentSession.user.email || '',
-            full_name:
-              currentSession.user.user_metadata?.full_name ||
-              currentSession.user.user_metadata?.name ||
-              currentSession.user.email?.split('@')[0],
-            avatar_url: currentSession.user.user_metadata?.avatar_url || null,
-          },
-          { onConflict: 'id' }
-        );
+      // Batch 1: jalankan semua query independen secara paralel
+      const [
+        profileRes,
+        wsRes,
+        memberRes,
+        catsRes,
+        bdgsRes,
+        glsRes,
+        oblsRes,
+        astsRes,
+      ] = await Promise.all([
+        supabase.from('profiles').select('id').eq('id', userId).maybeSingle(),
+        supabase.from('workspaces').select('*').eq('user_id', userId),
+        supabase.from('workspace_members').select('workspace_id').eq('user_id', userId),
+        supabase.from('categories').select('*').or(`user_id.eq.${userId},is_system.eq.true`),
+        supabase.from('budgets').select('*, category:categories(*)').eq('user_id', userId),
+        supabase.from('savings_goals').select('*').eq('user_id', userId),
+        supabase.from('obligations').select('*').eq('user_id', userId),
+        supabase.from('assets').select('*').eq('user_id', userId),
+      ]);
+
+      if (!profileRes.data && currentSession?.user) {
+        supabase
+          .from('profiles')
+          .upsert(
+            {
+              id: userId,
+              email: currentSession.user.email || '',
+              full_name:
+                currentSession.user.user_metadata?.full_name ||
+                currentSession.user.user_metadata?.name ||
+                currentSession.user.email?.split('@')[0],
+              avatar_url: currentSession.user.user_metadata?.avatar_url || null,
+            },
+            { onConflict: 'id' }
+          )
+          .then(() => {});
       }
 
-      let { data: wsData } = await supabase
-        .from('workspaces')
-        .select('*')
-        .eq('user_id', userId);
-
+      let wsData = wsRes.data;
       if (!wsData || wsData.length === 0) {
         const { data: newWs } = await supabase
           .from('workspaces')
@@ -101,77 +116,52 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
         if (newWs) wsData = [newWs];
       }
 
-      const { data: memberRows } = await supabase
-        .from('workspace_members')
-        .select('workspace_id')
-        .eq('user_id', userId);
-
-      const memberWsIds = memberRows?.map((m) => m.workspace_id) || [];
-
-      let allWsQuery = supabase.from('workspaces').select('*');
+      const memberWsIds = memberRes.data?.map((m) => m.workspace_id) || [];
+      let combinedWorkspaces = (wsData as Workspace[]) || [];
       if (memberWsIds.length > 0) {
-        allWsQuery = allWsQuery.or(`user_id.eq.${userId},id.in.(${memberWsIds.join(',')})`);
-      } else {
-        allWsQuery = allWsQuery.eq('user_id', userId);
+        const { data: combinedWs } = await supabase
+          .from('workspaces')
+          .select('*')
+          .or(`user_id.eq.${userId},id.in.(${memberWsIds.join(',')})`);
+        if (combinedWs) combinedWorkspaces = combinedWs as Workspace[];
       }
-      const { data: combinedWs } = await allWsQuery;
-      const combinedWorkspaces = (combinedWs as Workspace[]) || (wsData as Workspace[]) || [];
-      setWorkspaces(combinedWorkspaces);
 
       const allWorkspaceIds = combinedWorkspaces.map((w) => w.id);
 
+      // Batch 2: jalankan query accounts & transactions secara paralel
       let accQuery = supabase.from('accounts').select('*').eq('status', 'active');
-      if (allWorkspaceIds.length > 0) {
-        accQuery = accQuery.or(`user_id.eq.${userId},workspace_id.in.(${allWorkspaceIds.join(',')})`);
-      } else {
-        accQuery = accQuery.eq('user_id', userId);
-      }
-      const { data: accs } = await accQuery;
-      if (accs) setAccounts(accs as Account[]);
-
-      const { data: cats } = await supabase
-        .from('categories')
-        .select('*')
-        .or(`user_id.eq.${userId},is_system.eq.true`);
-      if (cats) setCategories(cats as Category[]);
-
       let txQuery = supabase
         .from('transactions')
-        .select('*, category:categories(*), source_account:accounts!source_account_id(*), destination_account:accounts!destination_account_id(*)')
+        .select(
+          '*, category:categories(*), source_account:accounts!source_account_id(*), destination_account:accounts!destination_account_id(*)'
+        )
         .eq('is_deleted', false);
+
       if (allWorkspaceIds.length > 0) {
-        txQuery = txQuery.or(`user_id.eq.${userId},workspace_id.in.(${allWorkspaceIds.join(',')})`);
+        const wsFilter = `user_id.eq.${userId},workspace_id.in.(${allWorkspaceIds.join(',')})`;
+        accQuery = accQuery.or(wsFilter);
+        txQuery = txQuery.or(wsFilter);
       } else {
+        accQuery = accQuery.eq('user_id', userId);
         txQuery = txQuery.eq('user_id', userId);
       }
-      const { data: txs } = await txQuery
-        .order('date', { ascending: false })
-        .order('created_at', { ascending: false });
-      if (txs) setTransactions(txs as unknown as Transaction[]);
 
-      const { data: bdgs } = await supabase
-        .from('budgets')
-        .select('*, category:categories(*)')
-        .eq('user_id', userId);
-      if (bdgs) setBudgets(bdgs as unknown as Budget[]);
+      const [accsRes, txsRes] = await Promise.all([
+        accQuery,
+        txQuery
+          .order('date', { ascending: false })
+          .order('created_at', { ascending: false }),
+      ]);
 
-      const { data: gls } = await supabase
-        .from('savings_goals')
-        .select('*')
-        .eq('user_id', userId);
-      if (gls) setGoals(gls as SavingsGoal[]);
-
-      const { data: obls } = await supabase
-        .from('obligations')
-        .select('*')
-        .eq('user_id', userId);
-      if (obls) setObligations(obls as Obligation[]);
-
-      const { data: asts } = await supabase
-        .from('assets')
-        .select('*')
-        .eq('user_id', userId);
-      if (asts) setAssets(asts as Asset[]);
+      // Batch setState di akhir agar tidak memicu re-render berulang kali
+      setWorkspaces(combinedWorkspaces);
+      if (accsRes.data) setAccounts(accsRes.data as Account[]);
+      if (catsRes.data) setCategories(catsRes.data as Category[]);
+      if (txsRes.data) setTransactions(txsRes.data as unknown as Transaction[]);
+      if (bdgsRes.data) setBudgets(bdgsRes.data as unknown as Budget[]);
+      if (glsRes.data) setGoals(glsRes.data as SavingsGoal[]);
+      if (oblsRes.data) setObligations(oblsRes.data as Obligation[]);
+      if (astsRes.data) setAssets(astsRes.data as Asset[]);
     } catch (err) {
       console.error('Fetch error:', err);
     }

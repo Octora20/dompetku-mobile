@@ -81,7 +81,7 @@ export const MoreMenuModal: React.FC<MoreMenuModalProps> = ({
           <BlurView
             tint={theme.blurTint}
             intensity={theme.navBlurIntensity}
-            blurReductionFactor={2.5}
+            blurReductionFactor={4}
           >
             {/* Modal Header */}
             <View

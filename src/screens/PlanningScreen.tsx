@@ -5,9 +5,9 @@ import {
   ScrollView,
   RefreshControl,
   TouchableOpacity,
-  Alert,
   StyleSheet,
 } from 'react-native';
+import { AppAlert } from '../context/DialogContext';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import {
@@ -77,7 +77,7 @@ export const PlanningScreen: React.FC = () => {
 
   function deleteObligation(obl: Obligation) {
     if (!session?.user?.id) return;
-    Alert.alert('Hapus Tagihan', `Hapus "${obl.name}"?`, [
+    AppAlert.alert('Hapus Tagihan', `Hapus "${obl.name}"?`, [
       { text: 'Batal', style: 'cancel' },
       {
         text: 'Hapus',
@@ -88,7 +88,7 @@ export const PlanningScreen: React.FC = () => {
             .delete()
             .eq('id', obl.id)
             .eq('user_id', session.user.id);
-          if (error) Alert.alert('Gagal', error.message);
+          if (error) AppAlert.alert('Gagal', error.message);
           else await refresh();
         },
       },
@@ -97,7 +97,7 @@ export const PlanningScreen: React.FC = () => {
 
   function deleteGoal(goal: SavingsGoal) {
     if (!session?.user?.id) return;
-    Alert.alert('Hapus Target', `Hapus target tabungan "${goal.name}"?`, [
+    AppAlert.alert('Hapus Target', `Hapus target tabungan "${goal.name}"?`, [
       { text: 'Batal', style: 'cancel' },
       {
         text: 'Hapus',
@@ -108,7 +108,7 @@ export const PlanningScreen: React.FC = () => {
             .delete()
             .eq('id', goal.id)
             .eq('user_id', session.user.id);
-          if (error) Alert.alert('Gagal', error.message);
+          if (error) AppAlert.alert('Gagal', error.message);
           else await refresh();
         },
       },
@@ -528,53 +528,65 @@ export const PlanningScreen: React.FC = () => {
 
           <View
             style={[
-              styles.segmentRow,
+              styles.headerBubbleWrap,
               {
-                backgroundColor: colors.surfaceSubtle,
-                borderColor: colors.border,
+                borderColor: colors.navBorder,
+                ...theme.cardShadow,
               },
             ]}
           >
-            <TouchableOpacity
-              onPress={() => setTab('obligations')}
+            <GlassBlurView
+              blurTarget={blurTargetRef}
+              borderRadius={radius.pill}
+              overlayColor={colors.navBg}
               style={[
-                styles.segBtn,
-                tab === 'obligations' && {
-                  backgroundColor: colors.surfaceElevated,
-                  borderColor: colors.borderStrong,
-                  borderWidth: 1,
+                styles.segmentRow,
+                {
+                  borderColor: 'transparent',
                 },
               ]}
             >
-              <Text
+              <TouchableOpacity
+                onPress={() => setTab('obligations')}
                 style={[
-                  styles.segText,
-                  { color: tab === 'obligations' ? colors.text : colors.textSecondary },
+                  styles.segBtn,
+                  tab === 'obligations' && {
+                    backgroundColor: colors.surfaceElevated,
+                    borderColor: colors.borderStrong,
+                    borderWidth: 1,
+                  },
                 ]}
               >
-                Tagihan & Utang
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              onPress={() => setTab('goals')}
-              style={[
-                styles.segBtn,
-                tab === 'goals' && {
-                  backgroundColor: colors.surfaceElevated,
-                  borderColor: colors.borderStrong,
-                  borderWidth: 1,
-                },
-              ]}
-            >
-              <Text
+                <Text
+                  style={[
+                    styles.segText,
+                    { color: tab === 'obligations' ? colors.text : colors.textSecondary },
+                  ]}
+                >
+                  Tagihan & Utang
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => setTab('goals')}
                 style={[
-                  styles.segText,
-                  { color: tab === 'goals' ? colors.text : colors.textSecondary },
+                  styles.segBtn,
+                  tab === 'goals' && {
+                    backgroundColor: colors.surfaceElevated,
+                    borderColor: colors.borderStrong,
+                    borderWidth: 1,
+                  },
                 ]}
               >
-                Target Tabungan
-              </Text>
-            </TouchableOpacity>
+                <Text
+                  style={[
+                    styles.segText,
+                    { color: tab === 'goals' ? colors.text : colors.textSecondary },
+                  ]}
+                >
+                  Target Tabungan
+                </Text>
+              </TouchableOpacity>
+            </GlassBlurView>
           </View>
         </View>
       </View>

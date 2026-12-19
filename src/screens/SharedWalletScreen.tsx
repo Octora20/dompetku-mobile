@@ -7,6 +7,7 @@ import {
   StyleSheet,
 } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Plus, Key, Users } from 'lucide-react-native';
 import { useAppData } from '../context/AppDataContext';
 import { useTheme } from '../context/ThemeContext';
@@ -14,6 +15,7 @@ import { supabase } from '../lib/supabase';
 import { formatDate } from '../lib/formatters';
 import { appFonts, radius } from '../theme/glass';
 import { NeoBadge, NeoButton, NeoCard } from '../components/ui/NeoUI';
+import { ScreenHeaderShell } from '../components/ScreenHeaderShell';
 
 interface SharedWallet {
   id: string;
@@ -29,6 +31,7 @@ export const SharedWalletScreen: React.FC = () => {
   const { session } = useAppData();
   const { theme } = useTheme();
   const { colors } = theme;
+  const insets = useSafeAreaInsets();
 
   const [wallets, setWallets] = useState<SharedWallet[]>([]);
   const [loading, setLoading] = useState(false);
@@ -65,13 +68,18 @@ export const SharedWalletScreen: React.FC = () => {
   );
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.bg }]}>
-      <ScrollView
-        contentContainerStyle={{ padding: 16, paddingBottom: 32, gap: 12 }}
-        refreshControl={
-          <RefreshControl refreshing={loading} onRefresh={fetchWallets} tintColor={colors.primary} />
-        }
-      >
+    <ScreenHeaderShell
+      blurKey="SharedWallet"
+      title="Dompet Bersama"
+      subtitle="Kelola keuangan bersama tim atau keluarga"
+    >
+      {(contentTopPadding) => (
+        <ScrollView
+          contentContainerStyle={{ padding: 16, paddingTop: contentTopPadding, paddingBottom: 32, gap: 12 }}
+          refreshControl={
+            <RefreshControl refreshing={loading} onRefresh={fetchWallets} tintColor={colors.primary} />
+          }
+        >
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <NeoButton
             title="Gabung Kode"
@@ -105,6 +113,7 @@ export const SharedWalletScreen: React.FC = () => {
             </Text>
             <Text
               style={{
+                fontFamily: appFonts.regular,
                 fontSize: 12,
                 fontWeight: '400',
                 color: colors.textMuted,
@@ -121,10 +130,10 @@ export const SharedWalletScreen: React.FC = () => {
             <NeoCard key={w.id}>
               <View style={styles.rowBetween}>
                 <View style={{ flex: 1 }}>
-                  <Text style={{ fontSize: 15, fontWeight: '700', color: colors.text }}>
+                  <Text style={{ fontFamily: appFonts.bold, fontSize: 15, fontWeight: '700', color: colors.text }}>
                     {w.name}
                   </Text>
-                  <Text style={{ fontSize: 11, fontWeight: '500', color: colors.textMuted, marginTop: 2 }}>
+                  <Text style={{ fontFamily: appFonts.medium, fontSize: 11, fontWeight: '500', color: colors.textMuted, marginTop: 2 }}>
                     Dibuat: {formatDate(w.created_at)}
                   </Text>
                 </View>
@@ -140,12 +149,12 @@ export const SharedWalletScreen: React.FC = () => {
                   },
                 ]}
               >
-                <Text style={{ fontSize: 10, fontWeight: '700', color: colors.textMuted }}>
+                <Text style={{ fontFamily: appFonts.bold, fontSize: 10, fontWeight: '700', color: colors.textMuted }}>
                   KODE UNDANGAN
                 </Text>
                 <Text
                   selectable
-                  style={{ fontSize: 16, fontWeight: '800', color: colors.text, marginTop: 3 }}
+                  style={{ fontFamily: appFonts.extrabold, fontSize: 16, fontWeight: '800', color: colors.text, marginTop: 3 }}
                 >
                   {w.invite_code}
                 </Text>
@@ -154,7 +163,8 @@ export const SharedWalletScreen: React.FC = () => {
           ))
         )}
       </ScrollView>
-    </View>
+      )}
+    </ScreenHeaderShell>
   );
 };
 

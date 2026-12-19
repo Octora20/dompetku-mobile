@@ -1,11 +1,13 @@
 import React from 'react';
 import { View, Text, ScrollView, RefreshControl, StyleSheet } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Plus } from 'lucide-react-native';
 import { useAppData } from '../context/AppDataContext';
 import { useTheme } from '../context/ThemeContext';
 import { formatDate, formatRupiah } from '../lib/formatters';
 import { appFonts } from '../theme/glass';
 import { NeoBadge, NeoButton, NeoCard } from '../components/ui/NeoUI';
+import { ScreenHeaderShell } from '../components/ScreenHeaderShell';
 
 export const BusinessScreen: React.FC = () => {
   const {
@@ -18,6 +20,7 @@ export const BusinessScreen: React.FC = () => {
   } = useAppData();
   const { theme } = useTheme();
   const { colors } = theme;
+  const insets = useSafeAreaInsets();
 
   const businessWsIds = workspaces.filter((w) => w.type === 'business').map((w) => w.id);
 
@@ -40,13 +43,19 @@ export const BusinessScreen: React.FC = () => {
   const netProfit = revenue - opex;
 
   return (
-    <ScrollView
-      style={[styles.container, { backgroundColor: colors.bg }]}
-      contentContainerStyle={{ padding: 16, paddingBottom: 32, gap: 12 }}
-      refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.primary} />
-      }
+    <ScreenHeaderShell
+      blurKey="Business"
+      title="Keuangan Usaha"
+      subtitle="Pantau pendapatan, biaya & laba bersih"
     >
+      {(contentTopPadding) => (
+        <ScrollView
+          style={styles.container}
+          contentContainerStyle={{ padding: 16, paddingTop: contentTopPadding, paddingBottom: 32, gap: 12 }}
+          refreshControl={
+            <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.primary} />
+          }
+        >
       <View style={{ flexDirection: 'row', gap: 10 }}>
         <NeoCard style={{ flex: 1 }}>
           <Text style={[styles.kicker, { color: colors.textMuted }]}>PENDAPATAN</Text>
@@ -97,7 +106,7 @@ export const BusinessScreen: React.FC = () => {
 
       <NeoCard style={{ padding: 0, overflow: 'hidden' }}>
         <View style={[styles.ledgerHeader, { borderBottomColor: colors.divider }]}>
-          <Text style={{ fontSize: 13, fontWeight: '700', color: colors.text }}>
+          <Text style={{ fontFamily: appFonts.bold, fontSize: 13, fontWeight: '700', color: colors.text }}>
             RIWAYAT MUTASI USAHA
           </Text>
           <NeoBadge
@@ -110,6 +119,7 @@ export const BusinessScreen: React.FC = () => {
           <View style={{ padding: 24, alignItems: 'center' }}>
             <Text
               style={{
+                fontFamily: appFonts.medium,
                 fontSize: 12,
                 fontWeight: '500',
                 color: colors.textMuted,
@@ -129,15 +139,16 @@ export const BusinessScreen: React.FC = () => {
               ]}
             >
               <View style={{ flex: 1, paddingRight: 8 }}>
-                <Text style={{ fontSize: 13, fontWeight: '600', color: colors.text }}>
+                <Text style={{ fontFamily: appFonts.semibold, fontSize: 13, fontWeight: '600', color: colors.text }}>
                   {tx.description}
                 </Text>
-                <Text style={{ fontSize: 11, fontWeight: '400', color: colors.textMuted, marginTop: 2 }}>
+                <Text style={{ fontFamily: appFonts.regular, fontSize: 11, fontWeight: '400', color: colors.textMuted, marginTop: 2 }}>
                   {formatDate(tx.date)} • {tx.source_account?.name || '-'}
                 </Text>
               </View>
               <Text
                 style={{
+                  fontFamily: appFonts.bold,
                   fontSize: 13,
                   fontWeight: '700',
                   color: tx.type === 'income' ? colors.incomeText : colors.expenseText,
@@ -151,6 +162,8 @@ export const BusinessScreen: React.FC = () => {
         )}
       </NeoCard>
     </ScrollView>
+      )}
+    </ScreenHeaderShell>
   );
 };
 

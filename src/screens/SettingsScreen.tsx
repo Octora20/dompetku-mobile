@@ -1,15 +1,18 @@
 import React from 'react';
 import { View, Text, ScrollView, Pressable, StyleSheet } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Moon, Sun } from 'lucide-react-native';
 import { useAppData } from '../context/AppDataContext';
 import { useTheme } from '../context/ThemeContext';
 import { appFonts, radius } from '../theme/glass';
-import { GlassBackdrop, NeoButton, NeoCard } from '../components/ui/NeoUI';
+import { NeoButton, NeoCard } from '../components/ui/NeoUI';
+import { ScreenHeaderShell } from '../components/ScreenHeaderShell';
 
 export const SettingsScreen: React.FC = () => {
   const { session, logout } = useAppData();
   const { mode, setThemeMode, theme } = useTheme();
   const { colors } = theme;
+  const insets = useSafeAreaInsets();
 
   const userName =
     session?.user?.user_metadata?.full_name ||
@@ -18,11 +21,15 @@ export const SettingsScreen: React.FC = () => {
     'Pengguna DompetKu';
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.bg }]}>
-      <GlassBackdrop />
-      <ScrollView
-        contentContainerStyle={{ padding: 16, gap: 14 }}
-      >
+    <ScreenHeaderShell
+      blurKey="Settings"
+      title="Pengaturan Akun"
+      subtitle="Tema tampilan, profil & sesi akun"
+    >
+      {(contentTopPadding) => (
+        <ScrollView
+          contentContainerStyle={{ padding: 16, paddingTop: contentTopPadding, paddingBottom: 32, gap: 14 }}
+        >
       {/* Tampilan / Tema Aplikasi (Hanya di Pengaturan) */}
       <NeoCard style={{ gap: 12 }}>
         <View>
@@ -141,7 +148,8 @@ export const SettingsScreen: React.FC = () => {
         <NeoButton title="Keluar dari Akun (Logout)" variant="danger" onPress={logout} />
       </NeoCard>
     </ScrollView>
-    </View>
+      )}
+    </ScreenHeaderShell>
   );
 };
 

@@ -4,6 +4,7 @@ import { NavigationContainer, DarkTheme, DefaultTheme } from '@react-navigation/
 import { createBottomTabNavigator, BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BlurView } from 'expo-blur';
 import {
   LayoutDashboard,
   ReceiptText,
@@ -15,7 +16,7 @@ import {
 import { useAppData } from '../context/AppDataContext';
 import { useTheme } from '../context/ThemeContext';
 import { appFonts, radius } from '../theme/glass';
-import { GlassBlurView, ProgressiveEdgeBlur } from '../components/ui/NeoUI';
+import { EdgeGradientFade, GlassBlurView, ProgressiveEdgeBlur } from '../components/ui/NeoUI';
 import { AuthScreen } from '../screens/AuthScreen';
 import { DashboardScreen } from '../screens/DashboardScreen';
 import { TransactionsScreen } from '../screens/TransactionsScreen';
@@ -46,21 +47,31 @@ const GlassStackHeader: React.FC<any> = ({ options, navigation, back }) => {
 
   return (
     <View
+      pointerEvents="box-none"
       style={{
-        backgroundColor: colors.bg,
+        position: 'absolute',
+        top: 0,
+        left: 0,
+        right: 0,
         paddingTop: insets.top + 8,
         paddingHorizontal: 16,
         paddingBottom: 10,
       }}
     >
-      <View
+      <EdgeGradientFade position="top" height={insets.top + 96} />
+      <BlurView
+        tint={theme.blurTint}
+        intensity={theme.navBlurIntensity}
         style={{
           flexDirection: 'row',
           alignItems: 'center',
-          backgroundColor: colors.surface,
+          backgroundColor: theme.isDark
+            ? 'rgba(18, 19, 24, 0.92)'
+            : 'rgba(255, 255, 255, 0.92)',
           borderColor: colors.navBorder,
           borderWidth: 1,
           borderRadius: radius.pill,
+          overflow: 'hidden',
           paddingLeft: back ? 8 : 16,
           paddingRight: 16,
           paddingVertical: 8,
@@ -97,7 +108,7 @@ const GlassStackHeader: React.FC<any> = ({ options, navigation, back }) => {
         >
           {title}
         </Text>
-      </View>
+      </BlurView>
     </View>
   );
 };
@@ -140,11 +151,11 @@ const FloatingTabBar: React.FC<BottomTabBarProps> = ({ state, descriptors, navig
         style={[
           styles.pillContainer,
           {
+            ...theme.cardShadow,
             borderColor: colors.navBorder,
             boxShadow: theme.isDark
-              ? '0px 12px 32px rgba(0, 0, 0, 0.58)'
+              ? '0px 12px 32px rgba(0, 0, 0, 0.62)'
               : '0px 10px 28px rgba(15, 23, 42, 0.16)',
-            ...theme.cardShadow,
           },
         ]}
       >
@@ -232,11 +243,11 @@ const FloatingTabBar: React.FC<BottomTabBarProps> = ({ state, descriptors, navig
         style={({ pressed }) => [
           styles.fabWrap,
           {
+            ...theme.cardShadow,
             borderColor: colors.fabBorder,
             boxShadow: theme.isDark
-              ? '0px 12px 32px rgba(0, 0, 0, 0.58)'
+              ? '0px 12px 32px rgba(0, 0, 0, 0.62)'
               : '0px 10px 28px rgba(15, 23, 42, 0.16)',
-            ...theme.cardShadow,
           },
           pressed ? { transform: [{ scale: 0.94 }], opacity: 0.85 } : null,
         ]}
@@ -349,6 +360,7 @@ export const AppNavigator: React.FC = () => {
       <RootStack.Navigator
         screenOptions={{
           animation: 'none',
+          headerTransparent: true,
           header: (props) => <GlassStackHeader {...props} />,
           contentStyle: { backgroundColor: colors.bg },
         }}
@@ -362,74 +374,72 @@ export const AppNavigator: React.FC = () => {
         <RootStack.Screen
           name="Budgets"
           component={BudgetsScreen}
-          options={{ title: 'Anggaran Bulanan' }}
+          options={{ headerShown: false }}
         />
         <RootStack.Screen
           name="Categories"
           component={CategoriesScreen}
-          options={{ title: 'Kategori Keuangan' }}
+          options={{ headerShown: false }}
         />
         <RootStack.Screen
           name="MasterItems"
           component={MasterItemsScreen}
-          options={{ title: 'Master Barang Rencana' }}
+          options={{ headerShown: false }}
         />
         <RootStack.Screen
           name="Assets"
           component={AssetsScreen}
-          options={{ title: 'Aset & Kekayaan' }}
+          options={{ headerShown: false }}
         />
         <RootStack.Screen
           name="Business"
           component={BusinessScreen}
-          options={{ title: 'Keuangan Usaha' }}
+          options={{ headerShown: false }}
         />
         <RootStack.Screen
           name="SharedWallet"
           component={SharedWalletScreen}
-          options={{ title: 'Dompet Bersama' }}
+          options={{ headerShown: false }}
         />
         <RootStack.Screen
           name="Reports"
           component={ReportsScreen}
-          options={{ title: 'Laporan & Analisis' }}
+          options={{ headerShown: false }}
         />
         <RootStack.Screen
           name="Settings"
           component={SettingsScreen}
-          options={{ title: 'Pengaturan Akun' }}
+          options={{ headerShown: false }}
         />
         <RootStack.Screen
           name="QuickTransaction"
           component={QuickTransactionScreen}
-          options={{ title: 'Catat Transaksi' }}
+          options={{ headerShown: false }}
         />
         <RootStack.Screen
           name="EditTransaction"
           component={EditTransactionScreen}
-          options={{ title: 'Edit Transaksi' }}
+          options={{ headerShown: false }}
         />
         <RootStack.Screen
           name="AccountForm"
           component={AccountFormScreen}
-          options={({ route }: any) => ({
-            title: route.params?.account ? 'Edit Rekening' : 'Tambah Rekening Baru',
-          })}
+          options={{ headerShown: false }}
         />
         <RootStack.Screen
           name="ReconcileAccount"
           component={ReconcileAccountScreen}
-          options={{ title: 'Rekonsiliasi Saldo' }}
+          options={{ headerShown: false }}
         />
         <RootStack.Screen
           name="PlanningAction"
           component={PlanningActionScreen}
-          options={{ title: 'Perencanaan Keuangan' }}
+          options={{ headerShown: false }}
         />
         <RootStack.Screen
           name="ModuleForm"
           component={ModuleFormScreen}
-          options={{ title: 'Formulir' }}
+          options={{ headerShown: false }}
         />
       </RootStack.Navigator>
     </NavigationContainer>
