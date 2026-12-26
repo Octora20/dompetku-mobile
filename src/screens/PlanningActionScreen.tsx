@@ -74,9 +74,13 @@ export const PlanningActionScreen: React.FC = () => {
   const [oblEntity, setOblEntity] = useState('');
 
   // Pay Obligation
-  const [payAmount, setPayAmount] = useState(
-    obligation ? formatNumberWithDots(obligation.remaining_amount) : ''
-  );
+  const [payAmount, setPayAmount] = useState(() => {
+    if (!obligation) return '';
+    const rem = Number(obligation.remaining_amount) || 0;
+    const inst = Number(obligation.installment_amount) || 0;
+    const defaultAmt = inst > 0 ? Math.min(inst, rem) : rem;
+    return defaultAmt > 0 ? formatNumberWithDots(defaultAmt) : '';
+  });
   const [payAccId, setPayAccId] = useState(filteredAccounts[0]?.id || '');
   const [payDate, setPayDate] = useState(getTodayDateStr());
   const [payNotes, setPayNotes] = useState('');
@@ -86,8 +90,15 @@ export const PlanningActionScreen: React.FC = () => {
   const [addDebtAccId, setAddDebtAccId] = useState('');
   const [addDebtDate, setAddDebtDate] = useState(getTodayDateStr());
   const [addDebtNotes, setAddDebtNotes] = useState('');
+  const [addDebtInstallment, setAddDebtInstallment] = useState(
+    obligation && Number(obligation.installment_amount) > 0
+      ? formatNumberWithDots(obligation.installment_amount)
+      : ''
+  );
   const [isDebtAccOpen, setIsDebtAccOpen] = useState(false);
   const [isDebtDateOpen, setIsDebtDateOpen] = useState(false);
+  const [isPayAccOpen, setIsPayAccOpen] = useState(false);
+  const [isPayDateOpen, setIsPayDateOpen] = useState(false);
   const [histFilter, setHistFilter] = useState<'all' | 'payment' | 'addDebt'>('all');
 
   // History
@@ -277,14 +288,20 @@ export const PlanningActionScreen: React.FC = () => {
     const newTotal = Number(obligation.total_amount) + val;
     const newRemaining = Number(obligation.remaining_amount) + val;
 
+    const newInst = parseRawNumber(addDebtInstallment);
+    const updatePayload: Record<string, unknown> = {
+      total_amount: newTotal,
+      remaining_amount: newRemaining,
+      status: 'unpaid',
+      updated_at: new Date().toISOString(),
+    };
+    if (addDebtInstallment.trim() !== '' && newInst >= 0) {
+      updatePayload.installment_amount = newInst;
+    }
+
     const { error } = await supabase
       .from('obligations')
-      .update({
-        total_amount: newTotal,
-        remaining_amount: newRemaining,
-        status: 'unpaid',
-        updated_at: new Date().toISOString(),
-      })
+      .update(updatePayload)
       .eq('id', obligation.id)
       .eq('user_id', session.user.id);
 
@@ -850,12 +867,29 @@ export const PlanningActionScreen: React.FC = () => {
                   <View style={styles.heroAmountRow}>
                     <Text style={[styles.heroPrefix, { color: colors.textSecondary }]}>Rp</Text>
                     <TextInput
-                      style={[styles.heroAmountInput, { color: colors.text }]}
+                      style={[
+                        styles.heroAmountInput,
+                        {
+                          color: colors.text,
+                          fontSize: (payAmount || '0').length > 10 ? 24 : (payAmount || '0').length > 7 ? 28 : 34,
+                          width: Math.max(
+                            64,
+                            (payAmount || '0').length *
+                              ((payAmount || '0').length > 10 ? 17 : (payAmount || '0').length > 7 ? 20 : 24) +
+                              32
+                          ),
+                        },
+                      ]}
                       placeholder="0"
                       placeholderTextColor={colors.placeholder}
                       keyboardType="numeric"
                       value={payAmount}
-                      onChangeText={(v) => setPayAmount(formatNumberWithDots(v))}
+                      onChangeText={(v) => {
+                        LayoutAnimation.configureNext(
+                          LayoutAnimation.create(120, LayoutAnimation.Types.easeOut, LayoutAnimation.Properties.opacity)
+                        );
+                        setPayAmount(formatNumberWithDots(v));
+                      }}
                     />
                   </View>
                 </View>
@@ -864,19 +898,110 @@ export const PlanningActionScreen: React.FC = () => {
                   bg={colors.navBg}
                   style={[styles.groupCard, { borderColor: colors.navBorder }]}
                 >
-                  <View style={{ paddingHorizontal: 14, paddingTop: 10 }}>
-                    <NeoPickerField
-                      label="Rekening Sumber"
-                      value={payAccId}
-                      onSelect={setPayAccId}
-                      options={filteredAccounts.map((a) => ({
-                        value: a.id,
-                        label: a.name,
-                        subtitle: formatRupiah(a.current_balance, isBalanceHidden),
-                      }))}
+                  {/* Row 1: Rekening */}
+                  <TouchableOpacity
+                    activeOpacity={0.7}
+                    onPress={() => setIsPayAccOpen((p) => !p)}
+                    style={[styles.groupRow, { borderBottomColor: colors.divider }]}
+                  >
+                    <Text style={[styles.rowLabel, { color: colors.textSecondary }]}>Dompet</Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1, justifyContent: 'flex-end' }}>
+                      <Text style={{ fontFamily: appFonts.semibold, fontSize: 13.5, fontWeight: '600', color: colors.text }} numberOfLines={1}>
+                        {(() => {
+                          const selected = filteredAccounts.find((a) => a.id === payAccId);
+                          return selected
+                            ? `${selected.name} (${formatRupiah(selected.current_balance, isBalanceHidden)})`
+                            : 'Pilih dompet';
+                        })()}
+                      </Text>
+                      <ChevronRight
+                        size={15}
+                        color={colors.textMuted}
+                        style={{ transform: [{ rotate: isPayAccOpen ? '90deg' : '0deg' }] }}
+                      />
+                    </View>
+                  </TouchableOpacity>
+
+                  {isPayAccOpen ? (
+                    <View
+                      style={{
+                        backgroundColor: colors.surfaceSubtle,
+                        borderBottomWidth: StyleSheet.hairlineWidth,
+                        borderBottomColor: colors.divider,
+                      }}
+                    >
+                      {filteredAccounts.map((acc) => {
+                        const active = payAccId === acc.id;
+                        return (
+                          <TouchableOpacity
+                            key={acc.id}
+                            onPress={() => {
+                              setPayAccId(acc.id);
+                              setIsPayAccOpen(false);
+                            }}
+                            style={{
+                              flexDirection: 'row',
+                              alignItems: 'center',
+                              justifyContent: 'space-between',
+                              paddingHorizontal: 16,
+                              paddingVertical: 12,
+                              backgroundColor: active ? colors.primarySoft : 'transparent',
+                            }}
+                          >
+                            <Text
+                              style={{
+                                fontFamily: active ? appFonts.semibold : appFonts.medium,
+                                fontSize: 13.5,
+                                color: active ? colors.primary : colors.text,
+                                flex: 1,
+                                paddingRight: 8,
+                              }}
+                              numberOfLines={1}
+                            >
+                              {acc.name} ({formatRupiah(acc.current_balance, isBalanceHidden)})
+                            </Text>
+                            {active ? <Check size={15} color={colors.primary} strokeWidth={2.5} /> : null}
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+                  ) : null}
+
+                  {/* Row 2: Tanggal */}
+                  <TouchableOpacity
+                    activeOpacity={0.7}
+                    onPress={() => setIsPayDateOpen(true)}
+                    style={[styles.groupRow, { borderBottomColor: colors.divider }]}
+                  >
+                    <Text style={[styles.rowLabel, { color: colors.textSecondary }]}>Tanggal</Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      <Text style={{ fontFamily: appFonts.semibold, fontSize: 13.5, fontWeight: '600', color: colors.text }}>
+                        {formatDateDDMMYYYY(payDate)}
+                      </Text>
+                      <ChevronRight size={15} color={colors.textMuted} />
+                    </View>
+                  </TouchableOpacity>
+                  <DatePickerModal
+                    visible={isPayDateOpen}
+                    value={payDate}
+                    onSelect={(v) => {
+                      setPayDate(v);
+                      setIsPayDateOpen(false);
+                    }}
+                    onClose={() => setIsPayDateOpen(false)}
+                  />
+
+                  {/* Row 3: Catatan */}
+                  <View style={[styles.groupRow, styles.groupRowLast]}>
+                    <Text style={[styles.rowLabel, { color: colors.textSecondary }]}>Catatan</Text>
+                    <TextInput
+                      style={[styles.rowInput, { color: colors.text }]}
+                      placeholder="Opsional"
+                      placeholderTextColor={colors.placeholder}
+                      value={payNotes}
+                      onChangeText={setPayNotes}
+                      textAlign="right"
                     />
-                    <DatePickerField label="Tanggal Bayar" value={payDate} onChange={setPayDate} />
-                    <NeoInput label="Catatan (Opsional)" value={payNotes} onChangeText={setPayNotes} />
                   </View>
                 </NeoCard>
               </>
@@ -1015,7 +1140,24 @@ export const PlanningActionScreen: React.FC = () => {
                     onClose={() => setIsDebtDateOpen(false)}
                   />
 
-                  {/* Row 3: Keterangan */}
+                  {/* Row 3: Cicilan / Bulan (Opsional) */}
+                  <View style={[styles.groupRow, { borderBottomColor: colors.divider }]}>
+                    <Text style={[styles.rowLabel, { color: colors.textSecondary }]}>Cicilan / Bln</Text>
+                    <View style={styles.inlineAmtWrap}>
+                      <Text style={[styles.inlinePrefix, { color: colors.textMuted }]}>Rp</Text>
+                      <TextInput
+                        style={[styles.rowInput, { color: colors.text }]}
+                        placeholder="Opsional"
+                        placeholderTextColor={colors.placeholder}
+                        keyboardType="numeric"
+                        value={addDebtInstallment}
+                        onChangeText={(v) => setAddDebtInstallment(formatNumberWithDots(v))}
+                        textAlign="right"
+                      />
+                    </View>
+                  </View>
+
+                  {/* Row 4: Keterangan */}
                   <View style={[styles.groupRow, styles.groupRowLast]}>
                     <Text style={[styles.rowLabel, { color: colors.textSecondary }]}>Keterangan</Text>
                     <TextInput
@@ -1171,13 +1313,14 @@ const styles = StyleSheet.create({
   heroPrefix: {
     fontFamily: appFonts.bold,
     fontSize: 22,
-    marginRight: 6,
+    marginRight: 2,
   },
   heroAmountInput: {
     fontFamily: appFonts.extrabold,
     fontSize: 36,
+    textAlign: 'center',
     minWidth: 64,
-    paddingHorizontal: 6,
+    paddingHorizontal: 2,
     paddingVertical: 4,
     textAlignVertical: 'center',
   },
