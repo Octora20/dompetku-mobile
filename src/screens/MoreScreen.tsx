@@ -39,16 +39,31 @@ export const MoreScreen: React.FC = () => {
   const blurTargetRef = getBlurTarget('Lainnya');
   const topHeaderHeight = insets.top + 66;
 
-  const menuItems = [
-    { route: 'Planning', label: 'Perencanaan', desc: 'Tagihan, utang & target', icon: Target, bg: colors.primarySoft, fg: colors.primary },
-    { route: 'Budgets', label: 'Anggaran Bulanan', desc: 'Atur batas belanja', icon: PieChart, bg: colors.warningSoft, fg: colors.warning },
-    { route: 'Categories', label: 'Kategori Keuangan', desc: 'Pemasukan & pengeluaran', icon: Tags, bg: colors.expenseSoft, fg: colors.expense },
-    { route: 'MasterItems', label: 'Master Barang', desc: 'Daftar barang rencana', icon: FolderKanban, bg: colors.orangeSoft, fg: colors.orange },
-    { route: 'Assets', label: 'Aset & Kekayaan', desc: 'Portofolio & nilai aset', icon: Building2, bg: colors.purpleSoft, fg: colors.purple },
-    { route: 'Business', label: 'Keuangan Usaha', desc: 'Arus kas & P&L bisnis', icon: Briefcase, bg: colors.primarySoft, fg: colors.primary },
-    { route: 'SharedWallet', label: 'Dompet Bersama', desc: 'Kolaborasi & patungan', icon: Users, bg: colors.incomeSoft, fg: colors.income },
-    { route: 'Reports', label: 'Laporan & Analisis', desc: 'Grafik & ringkasan', icon: BarChart3, bg: colors.dangerSoft, fg: colors.danger },
-    { route: 'Settings', label: 'Pengaturan', desc: 'Profil & workspace', icon: Settings, bg: colors.surfaceElevated, fg: colors.textSecondary },
+  const menuGroups = [
+    {
+      title: 'PERENCANAAN & ANGGARAN',
+      items: [
+        { route: 'Planning', label: 'Perencanaan', desc: 'Tagihan, utang & target', icon: Target },
+        { route: 'Budgets', label: 'Anggaran Bulanan', desc: 'Atur batas belanja', icon: PieChart },
+        { route: 'Categories', label: 'Kategori Keuangan', desc: 'Pemasukan & pengeluaran', icon: Tags },
+        { route: 'MasterItems', label: 'Master Barang', desc: 'Daftar barang rencana', icon: FolderKanban },
+      ],
+    },
+    {
+      title: 'ASET & LAPORAN',
+      items: [
+        { route: 'Assets', label: 'Aset & Kekayaan', desc: 'Portofolio & nilai aset', icon: Building2 },
+        { route: 'Business', label: 'Keuangan Usaha', desc: 'Arus kas & P&L bisnis', icon: Briefcase },
+        { route: 'SharedWallet', label: 'Dompet Bersama', desc: 'Kolaborasi & patungan', icon: Users },
+        { route: 'Reports', label: 'Laporan & Analisis', desc: 'Grafik & ringkasan', icon: BarChart3 },
+      ],
+    },
+    {
+      title: 'LAINNYA',
+      items: [
+        { route: 'Settings', label: 'Pengaturan', desc: 'Profil & workspace', icon: Settings },
+      ],
+    },
   ] as const;
 
   const userName =
@@ -77,40 +92,10 @@ export const MoreScreen: React.FC = () => {
         ]}
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.grid}>
-          {menuItems.map((item) => {
-            const Icon = item.icon;
-            return (
-              <Pressable
-                key={item.route}
-                onPress={() => navigation.navigate(item.route)}
-                style={({ pressed }) => [
-                  styles.tileWrap,
-                  pressed && { opacity: 0.8, transform: [{ scale: 0.985 }] },
-                ]}
-              >
-                <NeoCard style={styles.tileCard}>
-                  <View style={styles.tileTop}>
-                    <View style={[styles.tileIconBox, { backgroundColor: item.bg }]}>
-                      <Icon size={20} color={item.fg} strokeWidth={2.2} />
-                    </View>
-                    <ChevronRight size={16} color={colors.textMuted} strokeWidth={2.2} />
-                  </View>
-                  <Text style={[styles.tileLabel, { color: colors.text }]} numberOfLines={2}>
-                    {item.label}
-                  </Text>
-                  <Text style={[styles.tileDesc, { color: colors.textMuted }]} numberOfLines={1}>
-                    {item.desc}
-                  </Text>
-                </NeoCard>
-              </Pressable>
-            );
-          })}
-        </View>
-
+        {/* Profile Card at Top */}
         <NeoCard style={styles.profileCard}>
           <View style={styles.profileRow}>
-            <View style={[styles.avatar, { backgroundColor: colors.orange }]}>
+            <View style={[styles.avatar, { backgroundColor: colors.primary }]}>
               <Text style={styles.avatarText}>{initials}</Text>
             </View>
             <View style={{ flex: 1 }}>
@@ -122,24 +107,67 @@ export const MoreScreen: React.FC = () => {
               </Text>
             </View>
           </View>
-
-          <Pressable
-            onPress={logout}
-            style={({ pressed }) => [
-              styles.logoutBtn,
-              {
-                backgroundColor: colors.dangerSoft,
-                borderColor: colors.danger,
-              },
-              pressed && { opacity: 0.8 },
-            ]}
-          >
-            <LogOut size={15} color={colors.dangerText} strokeWidth={2.3} />
-            <Text style={[styles.logoutText, { color: colors.dangerText }]}>
-              Keluar dari Akun
-            </Text>
-          </Pressable>
         </NeoCard>
+
+        {/* Grouped Clean Monochrome Menu List */}
+        {menuGroups.map((group) => (
+          <View key={group.title} style={styles.groupWrap}>
+            <Text style={[styles.groupTitle, { color: colors.textMuted }]}>
+              {group.title}
+            </Text>
+            <NeoCard style={styles.groupCard}>
+              {group.items.map((item, idx) => {
+                const Icon = item.icon;
+                const isLast = idx === group.items.length - 1;
+                return (
+                  <Pressable
+                    key={item.route}
+                    onPress={() => navigation.navigate(item.route)}
+                    style={({ pressed }) => [
+                      styles.listRow,
+                      !isLast && {
+                        borderBottomWidth: StyleSheet.hairlineWidth,
+                        borderBottomColor: colors.divider,
+                      },
+                      pressed && { opacity: 0.65 },
+                    ]}
+                  >
+                    <View style={[styles.listIconCircle, { backgroundColor: colors.surfaceSubtle }]}>
+                      <Icon size={18} color={colors.textSecondary} strokeWidth={2.1} />
+                    </View>
+                    <View style={{ flex: 1, paddingRight: 8 }}>
+                      <Text style={[styles.listLabel, { color: colors.text }]} numberOfLines={1}>
+                        {item.label}
+                      </Text>
+                      <Text style={[styles.listDesc, { color: colors.textMuted }]} numberOfLines={1}>
+                        {item.desc}
+                      </Text>
+                    </View>
+                    <ChevronRight size={16} color={colors.textMuted} strokeWidth={2} />
+                  </Pressable>
+                );
+              })}
+            </NeoCard>
+          </View>
+        ))}
+
+        {/* Logout */}
+        <Pressable
+          onPress={logout}
+          style={({ pressed }) => [
+            styles.logoutBtn,
+            {
+              backgroundColor: colors.dangerSoft,
+              borderColor: colors.danger,
+            },
+            pressed && { opacity: 0.8 },
+          ]}
+        >
+          <LogOut size={15} color={colors.dangerText} strokeWidth={2.3} />
+          <Text style={[styles.logoutText, { color: colors.dangerText }]}>
+            Keluar dari Akun
+          </Text>
+        </Pressable>
           </ScrollView>
         </View>
       </BlurTargetView>
@@ -221,50 +249,12 @@ const styles = StyleSheet.create({
     marginTop: 1,
   },
   scrollContent: {
-    padding: 16,
+    paddingHorizontal: 16,
     paddingBottom: 112,
-  },
-  grid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 12,
-    justifyContent: 'space-between',
-  },
-  tileWrap: {
-    width: '48.2%',
-  },
-  tileCard: {
-    padding: 15,
-  },
-  tileTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 12,
-  },
-  tileIconBox: {
-    width: 42,
-    height: 42,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  tileLabel: {
-    fontFamily: appFonts.bold,
-    fontSize: 13,
-    fontWeight: '700',
-    lineHeight: 18,
-  },
-  tileDesc: {
-    fontFamily: appFonts.regular,
-    fontSize: 11,
-    fontWeight: '400',
-    marginTop: 3,
+    gap: 16,
   },
   profileCard: {
-    marginTop: 18,
-    padding: 16,
-    gap: 14,
+    padding: 14,
   },
   profileRow: {
     flexDirection: 'row',
@@ -308,5 +298,44 @@ const styles = StyleSheet.create({
     fontFamily: appFonts.bold,
     fontSize: 13,
     fontWeight: '700',
+  },
+  groupWrap: {
+    gap: 6,
+  },
+  groupTitle: {
+    fontFamily: appFonts.bold,
+    fontSize: 10.5,
+    fontWeight: '700',
+    letterSpacing: 0.8,
+    paddingHorizontal: 6,
+  },
+  groupCard: {
+    padding: 0,
+    paddingHorizontal: 14,
+    overflow: 'hidden',
+  },
+  listRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingVertical: 12,
+  },
+  listIconCircle: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  listLabel: {
+    fontFamily: appFonts.semibold,
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  listDesc: {
+    fontFamily: appFonts.regular,
+    fontSize: 11.5,
+    fontWeight: '400',
+    marginTop: 1,
   },
 });

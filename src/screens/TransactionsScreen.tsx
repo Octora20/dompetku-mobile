@@ -68,18 +68,22 @@ export const TransactionsScreen: React.FC = () => {
   const blurTargetRef = getBlurTarget('Transaksi');
   const topHeaderHeight = insets.top + 66;
 
+  const initMonthKey = getCurrentMonthKey();
+  const initNow = new Date();
+  const initLastDay = new Date(initNow.getFullYear(), initNow.getMonth() + 1, 0).getDate();
+
   const [searchTerm, setSearchTerm] = useState('');
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [typeFilter, setTypeFilter] = useState('all');
   const [accountFilter, setAccountFilter] = useState('all');
-  const [startDate, setStartDate] = useState('');
-  const [endDate, setEndDate] = useState('');
-  const [activePreset, setActivePreset] = useState<'all' | 'today' | 'this_month' | 'last_month'>('all');
+  const [startDate, setStartDate] = useState(`${initMonthKey}-01`);
+  const [endDate, setEndDate] = useState(`${initMonthKey}-${String(initLastDay).padStart(2, '0')}`);
+  const [activePreset, setActivePreset] = useState<'all' | 'today' | 'this_month' | 'last_month'>('this_month');
 
   const activeFilterCount =
     (typeFilter !== 'all' ? 1 : 0) +
     (accountFilter !== 'all' ? 1 : 0) +
-    (startDate || endDate ? 1 : 0);
+    (activePreset !== 'this_month' && (startDate || endDate) ? 1 : 0);
 
   function applyPreset(preset: 'all' | 'today' | 'this_month' | 'last_month') {
     setActivePreset(preset);
@@ -376,11 +380,14 @@ export const TransactionsScreen: React.FC = () => {
           data={filtered}
           keyExtractor={(item) => item.id}
           ListHeaderComponent={searchToolbar}
+          initialNumToRender={12}
+          maxToRenderPerBatch={10}
+          windowSize={7}
+          removeClippedSubviews={true}
           contentContainerStyle={{
             paddingHorizontal: 16,
             paddingTop: topHeaderHeight + 18,
             paddingBottom: 112,
-            gap: 10,
           }}
           showsVerticalScrollIndicator={false}
           refreshControl={
@@ -398,7 +405,7 @@ export const TransactionsScreen: React.FC = () => {
             </Text>
           </NeoCard>
         }
-        renderItem={({ item: tx }) => {
+        renderItem={({ item: tx, index }) => {
           const isIncome = tx.type === 'income';
           const isTransfer = tx.type === 'transfer';
           const isAdjustment = tx.type === 'adjustment';
@@ -410,86 +417,106 @@ export const TransactionsScreen: React.FC = () => {
           const amtColor = isIncome
             ? colors.incomeText
             : isTransfer
-            ? colors.primary
+            ? colors.text
             : isAdjustment
             ? colors.warningText
             : colors.expenseText;
           const sign = isIncome
             ? '+'
             : isTransfer
-            ? '↔ '
+            ? ''
             : isAdjustment
             ? isAdjPlus
               ? '+'
               : isAdjMinus
               ? '-'
-              : '± '
+              : '±'
             : '-';
 
+          const iconBg = colors.surfaceSubtle;
+          const iconFg = colors.textSecondary;
+
+          const prevTx = index > 0 ? filtered[index - 1] : null;
+          const showDateHeader = !prevTx || prevTx.date !== tx.date;
+
+          const accountLabel = isTransfer
+            ? `${tx.source_account?.name || 'Tabungan'} → ${tx.destination_account?.name || 'Tabungan'}`
+            : tx.source_account?.name || '';
+          const metaText = [
+            tx.merchant_recipient || (isAdjustment ? 'Penyesuaian Saldo' : tx.category?.name || 'Umum'),
+            accountLabel,
+          ]
+            .filter(Boolean)
+            .join(' • ');
+
+          const todayStr = getTodayDateStr();
+          const yesterdayDate = new Date();
+          yesterdayDate.setDate(yesterdayDate.getDate() - 1);
+          const yesterdayStr = `${yesterdayDate.getFullYear()}-${String(yesterdayDate.getMonth() + 1).padStart(2, '0')}-${String(yesterdayDate.getDate()).padStart(2, '0')}`;
+          const dateLabel =
+            tx.date === todayStr
+              ? 'Hari Ini'
+              : tx.date === yesterdayStr
+              ? 'Kemarin'
+              : formatDate(tx.date);
+
           return (
-            <TouchableOpacity
-              activeOpacity={0.8}
-              onPress={() => handleOpenEdit(tx)}
-            >
-              <NeoCard style={{ padding: 14 }}>
-                <View style={styles.cardTopRow}>
-                  <View
-                    style={[
-                      styles.datePill,
-                      {
-                        backgroundColor: colors.surfaceSubtle,
-                        borderColor: colors.border,
-                      },
-                    ]}
-                  >
-                    <Text style={[styles.datePillText, { color: colors.textSecondary }]}>
-                      {formatDate(tx.date)}
-                    </Text>
-                  </View>
+            <View>
+              {showDateHeader ? (
+                <View
+                  style={[
+                    styles.mybcaDateBar,
+                    {
+                      backgroundColor: colors.surfaceSubtle,
+                      marginTop: index === 0 ? 12 : 16,
+                    },
+                  ]}
+                >
+                  <Text style={[styles.mybcaDateText, { color: colors.textSecondary }]}>
+                    {dateLabel}
+                  </Text>
+                </View>
+              ) : null}
+
+              <TouchableOpacity
+                activeOpacity={0.65}
+                onPress={() => handleOpenEdit(tx)}
+                style={[
+                  styles.cleanRow,
+                  {
+                    backgroundColor: colors.surface,
+                    borderBottomColor: colors.divider,
+                  },
+                ]}
+              >
+                <View style={[styles.cleanIconCircle, { backgroundColor: iconBg }]}>
+                  {isAdjustment ? (
+                    <SlidersHorizontal size={17} color={iconFg} strokeWidth={2.2} />
+                  ) : (
+                    getCategoryIconComponent(tx.category?.icon, 17, iconFg)
+                  )}
                 </View>
 
-              <View style={styles.cardMidRow}>
-                <View style={{ flex: 1, paddingRight: 8 }}>
-                  <Text style={[styles.txTitle, { color: colors.text }]}>{tx.description}</Text>
-                  {tx.merchant_recipient ? (
-                    <Text style={[styles.txMerchant, { color: colors.textMuted }]}>
-                      {tx.merchant_recipient}
+                <View style={{ flex: 1, paddingRight: 10 }}>
+                  <Text style={[styles.cleanTitle, { color: colors.text }]} numberOfLines={1}>
+                    {tx.description}
+                  </Text>
+                  <Text style={[styles.cleanMeta, { color: colors.textSecondary }]} numberOfLines={1}>
+                    {isAdjustment ? 'Penyesuaian Saldo' : tx.category?.name || 'Umum'}
+                  </Text>
+                  {accountLabel ? (
+                    <Text style={[styles.cleanMeta, { color: colors.textMuted }]} numberOfLines={1}>
+                      {accountLabel}
                     </Text>
                   ) : null}
                 </View>
-                <Text style={[styles.txAmount, { color: amtColor }]}>
+
+                <Text style={[styles.cleanAmount, { color: amtColor }]} numberOfLines={1}>
                   {sign}
                   {formatRupiah(tx.amount, isBalanceHidden)}
                 </Text>
-              </View>
-
-              <View style={styles.cardBottomRow}>
-                <NeoBadge
-                  label={isAdjustment ? 'Penyesuaian Saldo' : tx.category?.name || 'Umum'}
-                  bg={isAdjustment ? colors.warningSoft : colors.surfaceSubtle}
-                  color={isAdjustment ? colors.warningText : colors.textSecondary}
-                  icon={
-                    isAdjustment ? (
-                      <SlidersHorizontal size={11} color={colors.warningText} strokeWidth={2.2} />
-                    ) : (
-                      getCategoryIconComponent(tx.category?.icon, 11, colors.textSecondary)
-                    )
-                  }
-                />
-                <NeoBadge
-                  label={
-                    isTransfer
-                      ? `${tx.source_account?.name || 'Target Tabungan'} → ${
-                          tx.destination_account?.name || 'Target Tabungan'
-                        }`
-                      : tx.source_account?.name || '-'
-                  }
-                  bg={colors.surfaceSubtle}
-                  color={colors.textSecondary}
-                />
-              </View>
-              </NeoCard>
-            </TouchableOpacity>
+              </TouchableOpacity>
+            </View>
           );
         }}
       />
@@ -667,4 +694,68 @@ const styles = StyleSheet.create({
   txMerchant: { fontFamily: appFonts.regular, fontSize: 11, fontWeight: '400', marginTop: 2 },
   txAmount: { fontFamily: appFonts.extrabold, fontSize: 15, fontWeight: '800' },
   cardBottomRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  groupDateLabel: {
+    fontFamily: appFonts.bold,
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.7,
+    textTransform: 'uppercase',
+    marginBottom: 4,
+    paddingHorizontal: 2,
+  },
+  mybcaDateBar: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+    marginBottom: 4,
+  },
+  mybcaDateText: {
+    fontFamily: appFonts.bold,
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.4,
+  },
+  mybcaTypeTag: {
+    fontFamily: appFonts.semibold,
+    fontSize: 9.5,
+    fontWeight: '600',
+    letterSpacing: 0.5,
+    marginTop: 2,
+  },
+  cleanRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  cleanIconCircle: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cleanTitle: {
+    fontFamily: appFonts.semibold,
+    fontSize: 14,
+    fontWeight: '600',
+    textTransform: 'uppercase',
+    letterSpacing: 0.2,
+  },
+  cleanMeta: {
+    fontFamily: appFonts.medium,
+    fontSize: 11,
+    fontWeight: '500',
+    marginTop: 2,
+    textTransform: 'uppercase',
+    letterSpacing: 0.3,
+  },
+  cleanAmount: {
+    fontFamily: appFonts.bold,
+    fontSize: 14,
+    fontWeight: '700',
+    letterSpacing: -0.2,
+  },
 });

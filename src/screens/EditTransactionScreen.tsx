@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -9,6 +9,8 @@ import {
   KeyboardAvoidingView,
   Platform,
   StyleSheet,
+  ActivityIndicator,
+  LayoutAnimation,
 } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -29,6 +31,12 @@ import { NeoBadge, NeoButton, NeoCard } from '../components/ui/NeoUI';
 import { ScreenHeaderShell } from '../components/ScreenHeaderShell';
 import { DatePickerModal, formatDateDDMMYYYY } from '../components/DatePickerField';
 import { getCategoryIconComponent } from '../lib/categoryIcons';
+import {
+  fetchReceiptQuota,
+  pickReceiptImage,
+  scanReceiptWithAI,
+  ReceiptScanQuota,
+} from '../lib/receiptScanner';
 
 export const EditTransactionScreen: React.FC = () => {
   const navigation = useNavigation<any>();
@@ -83,6 +91,78 @@ export const EditTransactionScreen: React.FC = () => {
   const filteredCategories = categories.filter((c) => c.type === txType);
   const selectedCat = filteredCategories.find((c) => c.id === editCatId);
   const selectedAcc = filteredAccounts.find((a) => a.id === editAccId);
+
+  const [scanning, setScanning] = useState(false);
+  const [scanQuota, setScanQuota] = useState<ReceiptScanQuota | null>(null);
+
+  useEffect(() => {
+    if (!session?.user?.id) return;
+    fetchReceiptQuota(session.user.id)
+      .then(setScanQuota)
+      .catch(() => {
+        // silent fallback if migration not yet applied
+      });
+  }, [session?.user?.id]);
+
+  async function runReceiptScan(source: 'camera' | 'gallery') {
+    if (scanning) return;
+    try {
+      const picked = await pickReceiptImage(source);
+      if (!picked) return;
+
+      setScanning(true);
+      setIsEditing(true);
+
+      const catNames = filteredCategories.map((c) => c.name);
+      const res = await scanReceiptWithAI(picked.base64, picked.mimeType, catNames);
+
+      if (res.quota) {
+        setScanQuota(res.quota);
+      }
+
+      if (!res.success || !res.data) {
+        Alert.alert(
+          res.code === 'QUOTA_EXCEEDED' ? 'Kuota Scan Habis' : 'Gagal Scan Struk',
+          res.error || 'Tidak dapat membaca detail struk. Coba foto yang lebih jelas.'
+        );
+        return;
+      }
+
+      if (res.data.amount && res.data.amount > 0) {
+        setEditAmount(formatNumberWithDots(String(res.data.amount)));
+      }
+      if (res.data.description) {
+        setEditDesc(res.data.description);
+      }
+      if (res.data.date && /^\d{4}-\d{2}-\d{2}$/.test(res.data.date)) {
+        setEditDate(res.data.date);
+      }
+      if (res.data.category) {
+        const matched = filteredCategories.find(
+          (c) => c.name.toLowerCase() === res.data!.category!.toLowerCase()
+        );
+        if (matched) {
+          setEditCatId(matched.id);
+        }
+      }
+    } catch (err) {
+      Alert.alert(
+        'Gagal Scan Struk',
+        err instanceof Error ? err.message : 'Terjadi kesalahan saat membuka kamera/galeri.'
+      );
+    } finally {
+      setScanning(false);
+    }
+  }
+
+  function handlePressScan() {
+    if (scanning) return;
+    Alert.alert('Scan Struk dengan AI', 'Pilih sumber foto struk:', [
+      { text: 'Kamera', onPress: () => runReceiptScan('camera') },
+      { text: 'Galeri', onPress: () => runReceiptScan('gallery') },
+      { text: 'Batal', style: 'cancel' },
+    ]);
+  }
 
   function handleDelete() {
     if (!tx || !session?.user?.id) return;
@@ -189,8 +269,25 @@ export const EditTransactionScreen: React.FC = () => {
                 placeholder="0"
                 placeholderTextColor={colors.placeholder}
                 value={editAmount}
-                onChangeText={(v) => setEditAmount(formatNumberWithDots(v))}
-                style={[styles.heroAmountInput, { color: colors.text }]}
+                onChangeText={(v) => {
+                  LayoutAnimation.configureNext(
+                    LayoutAnimation.create(120, LayoutAnimation.Types.easeOut, LayoutAnimation.Properties.opacity)
+                  );
+                  setEditAmount(formatNumberWithDots(v));
+                }}
+                style={[
+                  styles.heroAmountInput,
+                  {
+                    color: colors.text,
+                    fontSize: (editAmount || '0').length > 10 ? 24 : (editAmount || '0').length > 7 ? 28 : 34,
+                    width: Math.max(
+                      64,
+                      (editAmount || '0').length *
+                        ((editAmount || '0').length > 10 ? 17 : (editAmount || '0').length > 7 ? 20 : 24) +
+                        32
+                    ),
+                  },
+                ]}
               />
             ) : (
               <Text style={[styles.heroAmountInput, { color: colors.text }]}>
@@ -382,12 +479,11 @@ export const EditTransactionScreen: React.FC = () => {
           </View>
         </NeoCard>
 
-        {/* Upload Struk (Coming Soon) */}
+        {/* Upload Struk (AI Scan) */}
         <TouchableOpacity
           activeOpacity={0.8}
-          onPress={() =>
-            Alert.alert('Segera Hadir', 'Fitur foto & upload struk akan segera tersedia.')
-          }
+          disabled={scanning}
+          onPress={handlePressScan}
           style={{ marginTop: 12 }}
         >
           <NeoCard
@@ -398,18 +494,26 @@ export const EditTransactionScreen: React.FC = () => {
             ]}
           >
             <View style={[styles.receiptIconBox, { backgroundColor: colors.surfaceSubtle }]}>
-              <Camera size={20} color={colors.textSecondary} strokeWidth={2} />
+              {scanning ? (
+                <ActivityIndicator size="small" color={colors.primary} />
+              ) : (
+                <Camera size={20} color={colors.textSecondary} strokeWidth={2} />
+              )}
             </View>
             <View style={{ flex: 1 }}>
               <Text style={[styles.receiptTitle, { color: colors.text }]}>
-                Foto / Upload Struk
+                {scanning ? 'Memindai Struk...' : 'Foto / Upload Struk'}
               </Text>
               <Text style={[styles.receiptSub, { color: colors.textMuted }]}>
-                Scan struk untuk isi detail otomatis
+                {scanning
+                  ? 'AI sedang membaca detail transaksi'
+                  : scanQuota
+                    ? `Sisa ${scanQuota.remaining}/${scanQuota.limit} scan bulan ini (${scanQuota.plan === 'pro' ? 'Pro' : 'Free'})`
+                    : 'Scan struk untuk isi detail otomatis'}
               </Text>
             </View>
             <NeoBadge
-              label="Coming Soon"
+              label={scanning ? 'AI' : scanQuota?.plan === 'pro' ? 'Pro AI' : 'AI Scan'}
               bg={colors.primarySoft}
               color={colors.primary}
             />
@@ -504,8 +608,9 @@ const styles = StyleSheet.create({
     fontSize: 34,
     fontWeight: '900',
     textAlign: 'center',
-    minWidth: 60,
-    paddingVertical: 0,
+    maxWidth: '78%',
+    paddingHorizontal: 4,
+    paddingVertical: 2,
   },
   groupRow: {
     flexDirection: 'row',

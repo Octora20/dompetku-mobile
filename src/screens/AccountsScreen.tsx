@@ -15,10 +15,8 @@ import {
   CreditCard,
   Wallet,
   Plus,
-  Edit3,
-  Trash2,
   SlidersHorizontal,
-  CheckCircle2,
+  Wifi,
 } from 'lucide-react-native';
 import { useAppData } from '../context/AppDataContext';
 import { useTheme } from '../context/ThemeContext';
@@ -121,100 +119,160 @@ export const AccountsScreen: React.FC = () => {
         {filteredAccounts.map((acc) => {
           const isBank = acc.type === 'bank';
           const isEwallet = acc.type === 'ewallet';
-          const iconBg = isBank
-            ? colors.primarySoft
+
+          const labelLower = `${acc.name || ''} ${acc.bank_name || ''}`.toLowerCase();
+          const isBca = labelLower.includes('bca');
+
+          let cardBase = isBank ? '#0F172A' : isEwallet ? '#2E1065' : '#064E3B';
+          let glowOne = isBank
+            ? 'rgba(59, 130, 246, 0.35)'
             : isEwallet
-            ? colors.purpleSoft
-            : colors.incomeSoft;
-          const iconFg = isBank
-            ? colors.primary
+            ? 'rgba(167, 139, 250, 0.38)'
+            : 'rgba(16, 185, 129, 0.38)';
+          let glowTwo = isBank
+            ? 'rgba(99, 102, 241, 0.25)'
             : isEwallet
-            ? colors.purple
-            : colors.income;
+            ? 'rgba(236, 72, 153, 0.22)'
+            : 'rgba(52, 211, 153, 0.24)';
+          let typeLabel = isBank ? 'BANK' : isEwallet ? 'E-WALLET' : 'TUNAI';
+
+          if (isBca) {
+            cardBase = '#003B8E';
+            glowOne = 'rgba(56, 189, 248, 0.45)';
+            glowTwo = 'rgba(0, 102, 204, 0.6)';
+          } else if (labelLower.includes('mandiri')) {
+            cardBase = '#0A2540';
+            glowOne = 'rgba(250, 204, 21, 0.34)';
+            glowTwo = 'rgba(56, 189, 248, 0.22)';
+          } else if (labelLower.includes('bni')) {
+            cardBase = '#0B4F4A';
+            glowOne = 'rgba(249, 115, 22, 0.36)';
+            glowTwo = 'rgba(20, 184, 166, 0.28)';
+          } else if (labelLower.includes('bri')) {
+            cardBase = '#00387A';
+            glowOne = 'rgba(245, 158, 11, 0.3)';
+            glowTwo = 'rgba(59, 130, 246, 0.32)';
+          } else if (labelLower.includes('bsi')) {
+            cardBase = '#006B5E';
+            glowOne = 'rgba(250, 204, 21, 0.28)';
+            glowTwo = 'rgba(45, 212, 191, 0.26)';
+          } else if (labelLower.includes('jago')) {
+            cardBase = '#1F1B2E';
+            glowOne = 'rgba(250, 204, 21, 0.36)';
+            glowTwo = 'rgba(168, 85, 247, 0.26)';
+          } else if (labelLower.includes('seabank') || labelLower.includes('sea bank')) {
+            cardBase = '#9A3412';
+            glowOne = 'rgba(251, 146, 60, 0.4)';
+            glowTwo = 'rgba(253, 186, 116, 0.22)';
+          } else if (labelLower.includes('gopay')) {
+            cardBase = '#005B7F';
+            glowOne = 'rgba(34, 211, 238, 0.4)';
+            glowTwo = 'rgba(16, 185, 129, 0.24)';
+          } else if (labelLower.includes('ovo')) {
+            cardBase = '#3B0764';
+            glowOne = 'rgba(192, 132, 252, 0.42)';
+            glowTwo = 'rgba(147, 51, 234, 0.3)';
+          } else if (labelLower.includes('dana')) {
+            cardBase = '#0369A1';
+            glowOne = 'rgba(56, 189, 248, 0.45)';
+            glowTwo = 'rgba(14, 165, 233, 0.32)';
+          } else if (labelLower.includes('shopeepay') || labelLower.includes('spay')) {
+            cardBase = '#991B1B';
+            glowOne = 'rgba(251, 113, 133, 0.4)';
+            glowTwo = 'rgba(249, 115, 22, 0.28)';
+          }
+
+          const rawNum = (acc.account_number || '').replace(/\s+/g, '');
+          const maskedNum = rawNum
+            ? rawNum.length > 4
+              ? `••••  ••••  ••••  ${rawNum.slice(-4)}`
+              : `••••  ${rawNum}`
+            : '••••  ••••  ••••  ••••';
 
           return (
-            <NeoCard key={acc.id}>
-              <View style={styles.accHeader}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
-                  <View style={[styles.accIconBox, { backgroundColor: iconBg }]}>
+            <TouchableOpacity
+              key={acc.id}
+              activeOpacity={0.92}
+              onPress={() => openEditAccount(acc)}
+              style={[styles.bankCard, { backgroundColor: cardBase }]}
+            >
+              {/* Decorative fintech glow circles / BCA Blue Debit diagonal wave */}
+              {isBca ? (
+                <>
+                  <View style={styles.bcaWavePrimary} />
+                  <View style={styles.bcaWaveSecondary} />
+                  <View style={styles.bcaWaveHighlight} />
+                </>
+              ) : (
+                <>
+                  <View style={[styles.cardGlowTop, { backgroundColor: glowOne }]} />
+                  <View style={[styles.cardGlowBottom, { backgroundColor: glowTwo }]} />
+                </>
+              )}
+
+              {/* Top Row: Brand & Type + Actions */}
+              <View style={styles.cardTopRow}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
+                  <View style={styles.cardIconGlass}>
                     {isBank ? (
-                      <Building2 size={18} color={iconFg} strokeWidth={2.2} />
+                      <Building2 size={16} color="#FFFFFF" strokeWidth={2.2} />
                     ) : isEwallet ? (
-                      <CreditCard size={18} color={iconFg} strokeWidth={2.2} />
+                      <CreditCard size={16} color="#FFFFFF" strokeWidth={2.2} />
                     ) : (
-                      <Wallet size={18} color={iconFg} strokeWidth={2.2} />
+                      <Wallet size={16} color="#FFFFFF" strokeWidth={2.2} />
                     )}
                   </View>
                   <View style={{ flex: 1 }}>
-                    <Text style={[styles.accName, { color: colors.text }]}>{acc.name}</Text>
-                    <Text style={[styles.accBank, { color: colors.textMuted }]}>
-                      {acc.bank_name}
-                      {acc.account_number ? ` • ${acc.account_number}` : ''}
+                    <Text style={styles.cardName} numberOfLines={1}>
+                      {acc.name}
+                    </Text>
+                    <Text style={styles.cardBankName} numberOfLines={1}>
+                      {acc.bank_name || typeLabel}
                     </Text>
                   </View>
                 </View>
 
-                <View style={{ flexDirection: 'row', gap: 6 }}>
-                  <TouchableOpacity
-                    onPress={() => openEditAccount(acc)}
-                    style={[
-                      styles.iconBtn,
-                      {
-                        backgroundColor: colors.surfaceSubtle,
-                        borderColor: colors.border,
-                      },
-                    ]}
-                  >
-                    <Edit3 size={13} color={colors.text} strokeWidth={2.2} />
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    onPress={() => handleArchiveAccount(acc)}
-                    style={[
-                      styles.iconBtn,
-                      {
-                        backgroundColor: colors.dangerSoft,
-                        borderColor: colors.danger,
-                      },
-                    ]}
-                  >
-                    <Trash2 size={13} color={colors.dangerText} strokeWidth={2.2} />
-                  </TouchableOpacity>
+                <View style={styles.cardTypePill}>
+                  <Text style={styles.cardTypeText}>{typeLabel}</Text>
                 </View>
               </View>
 
-              <View style={[styles.balanceSection, { borderTopColor: colors.divider }]}>
-                <Text style={[styles.balanceLabel, { color: colors.textMuted }]}>
-                  SALDO TERCATAT
-                </Text>
-                <Text style={[styles.balanceVal, { color: colors.text }]}>
+              {/* Chip & Contactless Row */}
+              <View style={styles.cardChipRow}>
+                <View style={styles.emvChip}>
+                  <View style={styles.emvLineH} />
+                  <View style={styles.emvLineV} />
+                </View>
+                <Wifi
+                  size={18}
+                  color="rgba(255,255,255,0.65)"
+                  strokeWidth={2}
+                  style={{ transform: [{ rotate: '90deg' }] }}
+                />
+              </View>
+
+              {/* Balance */}
+              <View style={styles.cardBalanceWrap}>
+                <Text style={styles.cardBalanceLabel}>SALDO TERCATAT</Text>
+                <Text style={styles.cardBalanceVal} numberOfLines={1}>
                   {formatRupiah(acc.current_balance, isBalanceHidden)}
                 </Text>
               </View>
 
-              <View style={[styles.accFooter, { borderTopColor: colors.divider }]}>
+              {/* Bottom Row: Masked Number & Reconcile */}
+              <View style={styles.cardBottomRow}>
+                <Text style={styles.cardNumberText} numberOfLines={1}>
+                  {maskedNum}
+                </Text>
                 <TouchableOpacity
                   onPress={() => openReconcile(acc)}
-                  style={[
-                    styles.reconcileBtn,
-                    {
-                      backgroundColor: colors.surfaceSubtle,
-                      borderColor: colors.border,
-                    },
-                  ]}
+                  style={styles.cardReconcileBtn}
                 >
-                  <SlidersHorizontal size={12} color={colors.text} strokeWidth={2.2} />
-                  <Text style={[styles.reconcileBtnText, { color: colors.text }]}>
-                    Rekonsiliasi Saldo
-                  </Text>
+                  <SlidersHorizontal size={11} color="#FFFFFF" strokeWidth={2.2} />
+                  <Text style={styles.cardReconcileText}>Rekonsiliasi</Text>
                 </TouchableOpacity>
-                <NeoBadge
-                  label="Aktif"
-                  bg={colors.incomeSoft}
-                  color={colors.incomeText}
-                  icon={<CheckCircle2 size={11} color={colors.incomeText} strokeWidth={2.5} />}
-                />
               </View>
-            </NeoCard>
+            </TouchableOpacity>
           );
         })}
           </ScrollView>
@@ -310,54 +368,198 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  accIconBox: {
-    width: 42,
-    height: 42,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
+  bankCard: {
+    borderRadius: 22,
+    padding: 20,
+    minHeight: 205,
+    overflow: 'hidden',
+    justifyContent: 'space-between',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.2,
+    shadowRadius: 18,
+    elevation: 6,
   },
-  accName: { fontFamily: appFonts.bold, fontSize: 15, fontWeight: '700' },
-  accBank: { fontFamily: appFonts.medium, fontSize: 11, fontWeight: '500', marginTop: 2 },
-  iconBtn: {
-    padding: 8,
-    borderRadius: 10,
-    borderWidth: 1,
+  cardGlowTop: {
+    position: 'absolute',
+    width: 220,
+    height: 220,
+    borderRadius: 110,
+    top: -80,
+    right: -60,
   },
-  balanceSection: {
-    marginTop: 14,
-    paddingTop: 12,
-    borderTopWidth: 1,
+  cardGlowBottom: {
+    position: 'absolute',
+    width: 180,
+    height: 180,
+    borderRadius: 90,
+    bottom: -70,
+    left: -40,
   },
-  balanceLabel: {
-    fontFamily: appFonts.bold,
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 0.6,
-  },
-  balanceVal: {
-    fontFamily: appFonts.black,
-    fontSize: 22,
-    fontWeight: '900',
-    marginTop: 3,
-    letterSpacing: -0.4,
-  },
-  accFooter: {
-    marginTop: 14,
-    paddingTop: 12,
-    borderTopWidth: 1,
+  cardTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  reconcileBtn: {
-    borderRadius: radius.sm,
+  cardIconGlass: {
+    width: 34,
+    height: 34,
+    borderRadius: 11,
+    backgroundColor: 'rgba(255,255,255,0.16)',
     borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
+    borderColor: 'rgba(255,255,255,0.22)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cardName: {
+    fontFamily: appFonts.bold,
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  cardBankName: {
+    fontFamily: appFonts.medium,
+    fontSize: 11,
+    fontWeight: '500',
+    color: 'rgba(255,255,255,0.72)',
+    marginTop: 1,
+  },
+  cardActionBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: 10,
+    backgroundColor: 'rgba(255,255,255,0.14)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.2)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cardDeleteBtn: {
+    backgroundColor: 'rgba(239,68,68,0.28)',
+    borderColor: 'rgba(254,202,202,0.3)',
+  },
+  cardChipRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 10,
+    marginTop: 18,
   },
-  reconcileBtnText: { fontFamily: appFonts.semibold, fontSize: 12, fontWeight: '600' },
+  emvChip: {
+    width: 36,
+    height: 26,
+    borderRadius: 6,
+    backgroundColor: 'rgba(253,224,71,0.85)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.45)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    overflow: 'hidden',
+  },
+  emvLineH: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    height: 1,
+    backgroundColor: 'rgba(120,53,15,0.35)',
+  },
+  emvLineV: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    width: 1,
+    backgroundColor: 'rgba(120,53,15,0.35)',
+  },
+  cardTypePill: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: radius.pill,
+    backgroundColor: 'rgba(255,255,255,0.14)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.22)',
+  },
+  cardTypeText: {
+    fontFamily: appFonts.bold,
+    fontSize: 9,
+    fontWeight: '800',
+    letterSpacing: 1.1,
+    color: '#FFFFFF',
+  },
+  cardBalanceWrap: {
+    marginTop: 16,
+  },
+  cardBalanceLabel: {
+    fontFamily: appFonts.semibold,
+    fontSize: 10,
+    fontWeight: '600',
+    letterSpacing: 0.9,
+    color: 'rgba(255,255,255,0.68)',
+  },
+  cardBalanceVal: {
+    fontFamily: appFonts.black,
+    fontSize: 24,
+    fontWeight: '900',
+    color: '#FFFFFF',
+    marginTop: 2,
+    letterSpacing: -0.5,
+  },
+  cardBottomRow: {
+    marginTop: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  cardNumberText: {
+    fontFamily: appFonts.semibold,
+    fontSize: 12,
+    fontWeight: '600',
+    letterSpacing: 1.2,
+    color: 'rgba(255,255,255,0.82)',
+    flex: 1,
+  },
+  cardReconcileBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: radius.pill,
+    backgroundColor: 'rgba(255,255,255,0.16)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.24)',
+  },
+  cardReconcileText: {
+    fontFamily: appFonts.semibold,
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#FFFFFF',
+  },
+  bcaWavePrimary: {
+    position: 'absolute',
+    width: 320,
+    height: 320,
+    borderRadius: 160,
+    backgroundColor: 'rgba(0, 114, 206, 0.55)',
+    top: -120,
+    right: -110,
+  },
+  bcaWaveSecondary: {
+    position: 'absolute',
+    width: 260,
+    height: 160,
+    borderRadius: 80,
+    backgroundColor: 'rgba(56, 189, 248, 0.28)',
+    bottom: -75,
+    right: -55,
+    transform: [{ rotate: '-20deg' }],
+  },
+  bcaWaveHighlight: {
+    position: 'absolute',
+    left: -60,
+    right: -60,
+    top: 72,
+    height: 54,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    transform: [{ rotate: '-14deg' }],
+  },
 });

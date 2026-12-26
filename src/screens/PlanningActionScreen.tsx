@@ -8,6 +8,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   StyleSheet,
+  LayoutAnimation,
 } from 'react-native';
 import {
   CreditCard,
@@ -16,6 +17,8 @@ import {
   Target,
   ArrowDownCircle,
   ArrowUpCircle,
+  ChevronRight,
+  Check,
 } from 'lucide-react-native';
 import { AppAlert } from '../context/DialogContext';
 import { useNavigation, useRoute } from '@react-navigation/native';
@@ -34,7 +37,11 @@ import {
 import { appFonts, radius } from '../theme/glass';
 import { NeoButton, NeoCard, NeoInput, NeoPickerField } from '../components/ui/NeoUI';
 import { ScreenHeaderShell } from '../components/ScreenHeaderShell';
-import { DatePickerField } from '../components/DatePickerField';
+import {
+  DatePickerField,
+  DatePickerModal,
+  formatDateDDMMYYYY,
+} from '../components/DatePickerField';
 
 export type PlanningActionMode =
   | 'addObligation'
@@ -79,6 +86,9 @@ export const PlanningActionScreen: React.FC = () => {
   const [addDebtAccId, setAddDebtAccId] = useState('');
   const [addDebtDate, setAddDebtDate] = useState(getTodayDateStr());
   const [addDebtNotes, setAddDebtNotes] = useState('');
+  const [isDebtAccOpen, setIsDebtAccOpen] = useState(false);
+  const [isDebtDateOpen, setIsDebtDateOpen] = useState(false);
+  const [histFilter, setHistFilter] = useState<'all' | 'payment' | 'addDebt'>('all');
 
   // History
   const [histList, setHistList] = useState<ObligationPayment[]>([]);
@@ -284,18 +294,35 @@ export const PlanningActionScreen: React.FC = () => {
       return;
     }
 
+    let txId: string | null = null;
     if (addDebtAccId) {
       const isReceivable = obligation.type === 'receivable';
-      await supabase.from('transactions').insert({
-        user_id: session.user.id,
-        type: isReceivable ? 'expense' : 'income',
-        amount: Math.round(val),
-        source_account_id: addDebtAccId,
-        description: addDebtNotes.trim() || `Tambah Utang: ${obligation.name}`,
-        date: addDebtDate || getTodayDateStr(),
-        merchant_recipient: obligation.related_entity || null,
-      });
+      const { data: txData } = await supabase
+        .from('transactions')
+        .insert({
+          user_id: session.user.id,
+          type: isReceivable ? 'expense' : 'income',
+          amount: Math.round(val),
+          source_account_id: addDebtAccId,
+          description: addDebtNotes.trim() || `Tambah Utang: ${obligation.name}`,
+          date: addDebtDate || getTodayDateStr(),
+          merchant_recipient: obligation.related_entity || null,
+        })
+        .select('id')
+        .single();
+      txId = txData?.id || null;
     }
+
+    await supabase.from('obligation_payments').insert({
+      user_id: session.user.id,
+      obligation_id: obligation.id,
+      amount: Math.round(val),
+      payment_date: addDebtDate || getTodayDateStr(),
+      transaction_id: txId,
+      notes: addDebtNotes.trim()
+        ? `[Tambah Utang] ${addDebtNotes.trim()}`
+        : '[Tambah Utang] Penambahan nominal utang',
+    });
 
     setSaving(false);
     navigation.goBack();
@@ -472,34 +499,152 @@ export const PlanningActionScreen: React.FC = () => {
             showsVerticalScrollIndicator={false}
           >
             {mode === 'history' ? (
-              <NeoCard>
-                {histLoading ? (
-                  <Text style={[styles.emptyText, { color: colors.textMuted }]}>Memuat riwayat...</Text>
-                ) : histList.length === 0 ? (
-                  <Text style={[styles.emptyText, { color: colors.textMuted }]}>
-                    Belum ada riwayat pembayaran.
-                  </Text>
-                ) : (
-                  histList.map((h) => (
-                    <View
-                      key={h.id}
-                      style={[styles.histRow, { borderBottomColor: colors.divider }]}
-                    >
-                      <View>
-                        <Text style={{ fontSize: 12, fontWeight: '700', color: colors.text }}>
-                          {formatDate(h.payment_date)}
+              <>
+                <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
+                  {(
+                    [
+                      { key: 'all', label: 'Semua' },
+                      { key: 'payment', label: 'Pembayaran' },
+                      { key: 'addDebt', label: 'Tambah Utang' },
+                    ] as const
+                  ).map((f) => {
+                    const active = histFilter === f.key;
+                    return (
+                      <TouchableOpacity
+                        key={f.key}
+                        onPress={() => setHistFilter(f.key)}
+                        style={{
+                          paddingHorizontal: 14,
+                          paddingVertical: 7,
+                          borderRadius: radius.pill,
+                          backgroundColor: active ? colors.primarySoft : colors.surface,
+                          borderWidth: 1,
+                          borderColor: active ? colors.primary : colors.border,
+                        }}
+                      >
+                        <Text
+                          style={{
+                            fontFamily: appFonts.semibold,
+                            fontSize: 12,
+                            fontWeight: '600',
+                            color: active ? colors.primary : colors.textSecondary,
+                          }}
+                        >
+                          {f.label}
                         </Text>
-                        <Text style={{ fontSize: 11, fontWeight: '500', color: colors.textMuted }}>
-                          {h.notes || 'Cicilan'}
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+
+                <View
+                  style={{
+                    backgroundColor: colors.surface,
+                    borderRadius: 12,
+                    overflow: 'hidden',
+                  }}
+                >
+                  {histLoading ? (
+                    <Text style={[styles.emptyText, { color: colors.textMuted, fontFamily: appFonts.medium }]}>
+                      Memuat riwayat...
+                    </Text>
+                  ) : (() => {
+                    const visibleHist = histList.filter((h) => {
+                      const isAddDebt = (h.notes || '').startsWith('[Tambah Utang]');
+                      if (histFilter === 'payment') return !isAddDebt;
+                      if (histFilter === 'addDebt') return isAddDebt;
+                      return true;
+                    });
+                    if (visibleHist.length === 0) {
+                      return (
+                        <Text style={[styles.emptyText, { color: colors.textMuted, fontFamily: appFonts.medium }]}>
+                          Belum ada riwayat sesuai filter.
                         </Text>
-                      </View>
-                      <Text style={{ fontSize: 13, fontWeight: '800', color: colors.incomeText }}>
-                        {formatRupiah(h.amount, isBalanceHidden)}
-                      </Text>
-                    </View>
-                  ))
-                )}
-              </NeoCard>
+                      );
+                    }
+                    return visibleHist.map((h, idx) => {
+                      const isAddDebt = (h.notes || '').startsWith('[Tambah Utang]');
+                      const cleanNote = (h.notes || '').replace(/^\[Tambah Utang\]\s*/i, '') || (isAddDebt ? 'Penambahan utang' : 'Cicilan');
+                      const isLast = idx === visibleHist.length - 1;
+                      return (
+                        <View
+                          key={h.id}
+                          style={[
+                            {
+                              flexDirection: 'row',
+                              alignItems: 'center',
+                              justifyContent: 'space-between',
+                              paddingHorizontal: 16,
+                              paddingVertical: 13,
+                              gap: 12,
+                            },
+                            !isLast && {
+                              borderBottomWidth: StyleSheet.hairlineWidth,
+                              borderBottomColor: colors.divider,
+                            },
+                          ]}
+                        >
+                          <View style={{ flex: 1 }}>
+                            <Text
+                              style={{
+                                fontFamily: appFonts.semibold,
+                                fontSize: 14,
+                                fontWeight: '600',
+                                color: colors.text,
+                                textTransform: 'uppercase',
+                                letterSpacing: 0.2,
+                              }}
+                              numberOfLines={1}
+                            >
+                              {cleanNote}
+                            </Text>
+                            <Text
+                              style={{
+                                fontFamily: appFonts.medium,
+                                fontSize: 11,
+                                fontWeight: '500',
+                                color: colors.textSecondary,
+                                marginTop: 2,
+                                textTransform: 'uppercase',
+                                letterSpacing: 0.3,
+                              }}
+                              numberOfLines={1}
+                            >
+                              {isAddDebt ? 'TAMBAH UTANG' : 'PEMBAYARAN'}
+                            </Text>
+                            <Text
+                              style={{
+                                fontFamily: appFonts.medium,
+                                fontSize: 11,
+                                fontWeight: '500',
+                                color: colors.textMuted,
+                                marginTop: 2,
+                                textTransform: 'uppercase',
+                                letterSpacing: 0.3,
+                              }}
+                              numberOfLines={1}
+                            >
+                              {formatDate(h.payment_date)}
+                            </Text>
+                          </View>
+                          <Text
+                            style={{
+                              fontFamily: appFonts.bold,
+                              fontSize: 14,
+                              fontWeight: '700',
+                              color: isAddDebt ? colors.dangerText : colors.incomeText,
+                              letterSpacing: -0.2,
+                            }}
+                          >
+                            {isAddDebt ? '+' : '-'}
+                            {formatRupiah(h.amount, isBalanceHidden)}
+                          </Text>
+                        </View>
+                      );
+                    });
+                  })()}
+                </View>
+              </>
             ) : null}
 
             {mode === 'addObligation' ? (
@@ -519,12 +664,29 @@ export const PlanningActionScreen: React.FC = () => {
                   <View style={styles.heroAmountRow}>
                     <Text style={[styles.heroPrefix, { color: colors.textSecondary }]}>Rp</Text>
                     <TextInput
-                      style={[styles.heroAmountInput, { color: colors.text }]}
+                      style={[
+                        styles.heroAmountInput,
+                        {
+                          color: colors.text,
+                          fontSize: (oblTotal || '0').length > 10 ? 24 : (oblTotal || '0').length > 7 ? 28 : 34,
+                          width: Math.max(
+                            64,
+                            (oblTotal || '0').length *
+                              ((oblTotal || '0').length > 10 ? 17 : (oblTotal || '0').length > 7 ? 20 : 24) +
+                              32
+                          ),
+                        },
+                      ]}
                       placeholder="0"
                       placeholderTextColor={colors.placeholder}
                       keyboardType="numeric"
                       value={oblTotal}
-                      onChangeText={(v) => setOblTotal(formatNumberWithDots(v))}
+                      onChangeText={(v) => {
+                        LayoutAnimation.configureNext(
+                          LayoutAnimation.create(120, LayoutAnimation.Types.easeOut, LayoutAnimation.Properties.opacity)
+                        );
+                        setOblTotal(formatNumberWithDots(v));
+                      }}
                     />
                   </View>
                 </View>
@@ -532,7 +694,7 @@ export const PlanningActionScreen: React.FC = () => {
                 <View
                   style={[
                     styles.segTrack,
-                    { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
+                    { backgroundColor: colors.navBg, borderColor: colors.navBorder },
                   ]}
                 >
                   {(
@@ -570,7 +732,10 @@ export const PlanningActionScreen: React.FC = () => {
                   })}
                 </View>
 
-                <NeoCard style={styles.groupCard}>
+                <NeoCard
+                  bg={colors.navBg}
+                  style={[styles.groupCard, { borderColor: colors.navBorder }]}
+                >
                   <View style={[styles.groupRow, { borderBottomColor: colors.divider }]}>
                     <Text style={[styles.rowLabel, { color: colors.textSecondary }]}>
                       Cicilan / Bln
@@ -640,7 +805,10 @@ export const PlanningActionScreen: React.FC = () => {
                   </View>
                 </View>
 
-                <NeoCard style={styles.groupCard}>
+                <NeoCard
+                  bg={colors.navBg}
+                  style={[styles.groupCard, { borderColor: colors.navBorder }]}
+                >
                   <View style={[styles.groupRow, { borderBottomColor: colors.divider }]}>
                     <Text style={[styles.rowLabel, { color: colors.textSecondary }]}>
                       Saldo Awal
@@ -692,7 +860,10 @@ export const PlanningActionScreen: React.FC = () => {
                   </View>
                 </View>
 
-                <NeoCard style={styles.groupCard}>
+                <NeoCard
+                  bg={colors.navBg}
+                  style={[styles.groupCard, { borderColor: colors.navBorder }]}
+                >
                   <View style={{ paddingHorizontal: 14, paddingTop: 10 }}>
                     <NeoPickerField
                       label="Rekening Sumber"
@@ -723,29 +894,138 @@ export const PlanningActionScreen: React.FC = () => {
                   <View style={styles.heroAmountRow}>
                     <Text style={[styles.heroPrefix, { color: colors.textSecondary }]}>Rp</Text>
                     <TextInput
-                      style={[styles.heroAmountInput, { color: colors.text }]}
+                      style={[
+                        styles.heroAmountInput,
+                        {
+                          color: colors.text,
+                          fontSize: (addDebtAmt || '0').length > 10 ? 24 : (addDebtAmt || '0').length > 7 ? 28 : 34,
+                          width: Math.max(
+                            64,
+                            (addDebtAmt || '0').length *
+                              ((addDebtAmt || '0').length > 10 ? 17 : (addDebtAmt || '0').length > 7 ? 20 : 24) +
+                              32
+                          ),
+                        },
+                      ]}
                       placeholder="0"
                       placeholderTextColor={colors.placeholder}
                       keyboardType="numeric"
                       value={addDebtAmt}
-                      onChangeText={(v) => setAddDebtAmt(formatNumberWithDots(v))}
+                      onChangeText={(v) => {
+                        LayoutAnimation.configureNext(
+                          LayoutAnimation.create(120, LayoutAnimation.Types.easeOut, LayoutAnimation.Properties.opacity)
+                        );
+                        setAddDebtAmt(formatNumberWithDots(v));
+                      }}
                     />
                   </View>
                 </View>
 
-                <NeoCard style={styles.groupCard}>
-                  <View style={{ paddingHorizontal: 14, paddingTop: 10 }}>
-                    <NeoPickerField
-                      label="Masuk ke Rekening (Opsional)"
-                      value={addDebtAccId}
-                      onSelect={setAddDebtAccId}
-                      options={[
-                        { value: '', label: 'Hanya catat saldo utang' },
-                        ...filteredAccounts.map((a) => ({ value: a.id, label: a.name })),
-                      ]}
+                <NeoCard
+                  bg={colors.navBg}
+                  style={[styles.groupCard, { borderColor: colors.navBorder }]}
+                >
+                  {/* Row 1: Rekening (inline expandable list like Edit Transaksi) */}
+                  <TouchableOpacity
+                    activeOpacity={0.7}
+                    onPress={() => setIsDebtAccOpen((p) => !p)}
+                    style={[styles.groupRow, { borderBottomColor: colors.divider }]}
+                  >
+                    <Text style={[styles.rowLabel, { color: colors.textSecondary }]}>Rekening</Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1, justifyContent: 'flex-end' }}>
+                      <Text style={{ fontFamily: appFonts.semibold, fontSize: 13.5, fontWeight: '600', color: colors.text }} numberOfLines={1}>
+                        {addDebtAccId
+                          ? filteredAccounts.find((a) => a.id === addDebtAccId)?.name || 'Hanya catat saldo'
+                          : 'Hanya catat saldo'}
+                      </Text>
+                      <ChevronRight
+                        size={15}
+                        color={colors.textMuted}
+                        style={{ transform: [{ rotate: isDebtAccOpen ? '90deg' : '0deg' }] }}
+                      />
+                    </View>
+                  </TouchableOpacity>
+
+                  {isDebtAccOpen ? (
+                    <View
+                      style={{
+                        backgroundColor: colors.surfaceSubtle,
+                        borderBottomWidth: StyleSheet.hairlineWidth,
+                        borderBottomColor: colors.divider,
+                      }}
+                    >
+                      {[
+                        { id: '', name: 'Hanya catat saldo utang' },
+                        ...filteredAccounts.map((a) => ({ id: a.id, name: a.name })),
+                      ].map((opt) => {
+                        const active = addDebtAccId === opt.id;
+                        return (
+                          <TouchableOpacity
+                            key={opt.id || 'none'}
+                            onPress={() => {
+                              setAddDebtAccId(opt.id);
+                              setIsDebtAccOpen(false);
+                            }}
+                            style={{
+                              flexDirection: 'row',
+                              alignItems: 'center',
+                              justifyContent: 'space-between',
+                              paddingHorizontal: 16,
+                              paddingVertical: 12,
+                              backgroundColor: active ? colors.primarySoft : 'transparent',
+                            }}
+                          >
+                            <Text
+                              style={{
+                                fontFamily: active ? appFonts.semibold : appFonts.medium,
+                                fontSize: 13.5,
+                                color: active ? colors.primary : colors.text,
+                              }}
+                            >
+                              {opt.name}
+                            </Text>
+                            {active ? <Check size={15} color={colors.primary} strokeWidth={2.5} /> : null}
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+                  ) : null}
+
+                  {/* Row 2: Tanggal (clean inline value like Edit Transaksi) */}
+                  <TouchableOpacity
+                    activeOpacity={0.7}
+                    onPress={() => setIsDebtDateOpen(true)}
+                    style={[styles.groupRow, { borderBottomColor: colors.divider }]}
+                  >
+                    <Text style={[styles.rowLabel, { color: colors.textSecondary }]}>Tanggal</Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      <Text style={{ fontFamily: appFonts.semibold, fontSize: 13.5, fontWeight: '600', color: colors.text }}>
+                        {formatDateDDMMYYYY(addDebtDate)}
+                      </Text>
+                      <ChevronRight size={15} color={colors.textMuted} />
+                    </View>
+                  </TouchableOpacity>
+                  <DatePickerModal
+                    visible={isDebtDateOpen}
+                    value={addDebtDate}
+                    onSelect={(v) => {
+                      setAddDebtDate(v);
+                      setIsDebtDateOpen(false);
+                    }}
+                    onClose={() => setIsDebtDateOpen(false)}
+                  />
+
+                  {/* Row 3: Keterangan */}
+                  <View style={[styles.groupRow, styles.groupRowLast]}>
+                    <Text style={[styles.rowLabel, { color: colors.textSecondary }]}>Keterangan</Text>
+                    <TextInput
+                      style={[styles.rowInput, { color: colors.text }]}
+                      placeholder="Opsional"
+                      placeholderTextColor={colors.placeholder}
+                      value={addDebtNotes}
+                      onChangeText={setAddDebtNotes}
+                      textAlign="right"
                     />
-                    <DatePickerField label="Tanggal" value={addDebtDate} onChange={setAddDebtDate} />
-                    <NeoInput label="Keperluan / Keterangan" value={addDebtNotes} onChangeText={setAddDebtNotes} />
                   </View>
                 </NeoCard>
               </>
@@ -773,7 +1053,10 @@ export const PlanningActionScreen: React.FC = () => {
                   </View>
                 </View>
 
-                <NeoCard style={styles.groupCard}>
+                <NeoCard
+                  bg={colors.navBg}
+                  style={[styles.groupCard, { borderColor: colors.navBorder }]}
+                >
                   <View style={{ paddingHorizontal: 14, paddingTop: 10 }}>
                     <NeoPickerField
                       label={mode === 'goalDeposit' ? 'Ambil dari Rekening' : 'Masukkan ke Rekening'}

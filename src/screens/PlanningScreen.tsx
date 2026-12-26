@@ -122,10 +122,10 @@ export const PlanningScreen: React.FC = () => {
           <GlassBackdrop />
           <ScrollView
         contentContainerStyle={{
-          padding: 16,
-          paddingTop: topHeaderHeight + 18,
+          paddingHorizontal: 16,
+          paddingTop: topHeaderHeight + 26,
           paddingBottom: 112,
-          gap: 12,
+          gap: 14,
         }}
         showsVerticalScrollIndicator={false}
         refreshControl={
@@ -139,38 +139,41 @@ export const PlanningScreen: React.FC = () => {
       >
         {tab === 'obligations' ? (
           <>
-            <View style={{ flexDirection: 'row', gap: 8 }}>
-              <NeoCard style={{ flex: 1, padding: 12 }}>
-                <Text style={[styles.miniKicker, { color: colors.textMuted }]}>SISA UTANG</Text>
+            <NeoCard style={{ padding: 16, gap: 14 }}>
+              <View>
+                <Text style={[styles.miniKicker, { color: colors.textMuted }]}>TOTAL SISA UTANG</Text>
                 <Text
-                  style={[styles.miniVal, { color: colors.dangerText }]}
+                  style={{ fontFamily: appFonts.black, fontSize: 26, fontWeight: '900', color: colors.dangerText, marginTop: 2, letterSpacing: -0.5 }}
                   numberOfLines={1}
                   adjustsFontSizeToFit
                 >
                   {formatRupiah(totalDebt, isBalanceHidden)}
                 </Text>
-              </NeoCard>
-              <NeoCard style={{ flex: 1, padding: 12 }}>
-                <Text style={[styles.miniKicker, { color: colors.textMuted }]}>CICILAN/BLN</Text>
-                <Text
-                  style={[styles.miniVal, { color: colors.expenseText }]}
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                >
-                  {formatRupiah(totalMonthly, isBalanceHidden)}
-                </Text>
-              </NeoCard>
-              <NeoCard style={{ flex: 1, padding: 12 }}>
-                <Text style={[styles.miniKicker, { color: colors.textMuted }]}>PIUTANG</Text>
-                <Text
-                  style={[styles.miniVal, { color: colors.incomeText }]}
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                >
-                  {formatRupiah(totalReceivable, isBalanceHidden)}
-                </Text>
-              </NeoCard>
-            </View>
+              </View>
+              <View style={{ flexDirection: 'row', gap: 10, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.divider }}>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.miniKicker, { color: colors.textMuted }]}>CICILAN / BULAN</Text>
+                  <Text
+                    style={[styles.miniVal, { color: colors.primary }]}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                  >
+                    {formatRupiah(totalMonthly, isBalanceHidden)}
+                  </Text>
+                </View>
+                <View style={{ width: StyleSheet.hairlineWidth, backgroundColor: colors.divider }} />
+                <View style={{ flex: 1, paddingLeft: 4 }}>
+                  <Text style={[styles.miniKicker, { color: colors.textMuted }]}>TOTAL PIUTANG</Text>
+                  <Text
+                    style={[styles.miniVal, { color: colors.incomeText }]}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                  >
+                    {formatRupiah(totalReceivable, isBalanceHidden)}
+                  </Text>
+                </View>
+              </View>
+            </NeoCard>
 
             {obligations.length === 0 ? (
               <NeoCard style={{ padding: 28, alignItems: 'center' }}>
@@ -189,43 +192,34 @@ export const PlanningScreen: React.FC = () => {
                 return (
                   <NeoCard key={obl.id}>
                     <View style={styles.cardTop}>
-                      <View style={{ flex: 1 }}>
-                        <Text style={[styles.cardTitle, { color: colors.text }]}>{obl.name}</Text>
-                        {obl.related_entity ? (
-                          <Text style={[styles.cardSub, { color: colors.textMuted }]}>
-                            {obl.related_entity}
-                          </Text>
-                        ) : null}
-                      </View>
-                      <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
-                        <NeoBadge
-                          label={
+                      <View style={{ flex: 1, paddingRight: 10 }}>
+                        <Text style={[styles.cardTitle, { color: colors.text, textTransform: 'uppercase', letterSpacing: 0.2 }]} numberOfLines={1}>
+                          {obl.name}
+                        </Text>
+                        <Text style={[styles.cardSub, { color: colors.textMuted, textTransform: 'uppercase', letterSpacing: 0.3 }]} numberOfLines={1}>
+                          {[
                             isPaid
-                              ? 'Lunas'
+                              ? 'LUNAS'
                               : obl.type === 'installment'
-                              ? 'Cicilan'
+                              ? 'CICILAN'
                               : obl.type === 'debt'
-                              ? 'Utang'
+                              ? 'UTANG'
                               : obl.type === 'receivable'
-                              ? 'Piutang'
-                              : 'Tagihan'
-                          }
-                          bg={isPaid ? colors.incomeSoft : colors.warningSoft}
-                          color={isPaid ? colors.incomeText : colors.warningText}
-                        />
-                        <TouchableOpacity
-                          onPress={() => deleteObligation(obl)}
-                          style={[
-                            styles.iconBtn,
-                            {
-                              backgroundColor: colors.dangerSoft,
-                              borderColor: colors.danger,
-                            },
-                          ]}
-                        >
-                          <Trash2 size={13} color={colors.dangerText} strokeWidth={2.2} />
-                        </TouchableOpacity>
+                              ? 'PIUTANG'
+                              : 'TAGIHAN',
+                            obl.related_entity,
+                          ]
+                            .filter(Boolean)
+                            .join(' • ')}
+                        </Text>
                       </View>
+                      <TouchableOpacity
+                        onPress={() => deleteObligation(obl)}
+                        style={{ padding: 6 }}
+                        hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                      >
+                        <Trash2 size={15} color={colors.textMuted} strokeWidth={2} />
+                      </TouchableOpacity>
                     </View>
 
                     <View style={{ marginTop: 12 }}>
@@ -245,7 +239,8 @@ export const PlanningScreen: React.FC = () => {
                           styles.progressTrack,
                           {
                             backgroundColor: colors.surfaceSubtle,
-                            borderColor: colors.border,
+                            borderWidth: 0,
+                            height: 6,
                           },
                         ]}
                       >
@@ -550,17 +545,18 @@ export const PlanningScreen: React.FC = () => {
                 onPress={() => setTab('obligations')}
                 style={[
                   styles.segBtn,
-                  tab === 'obligations' && {
-                    backgroundColor: colors.surfaceElevated,
-                    borderColor: colors.borderStrong,
+                  {
+                    borderRadius: radius.pill,
                     borderWidth: 1,
+                    backgroundColor: tab === 'obligations' ? colors.primarySoft : colors.surface,
+                    borderColor: tab === 'obligations' ? colors.primary : colors.border,
                   },
                 ]}
               >
                 <Text
                   style={[
                     styles.segText,
-                    { color: tab === 'obligations' ? colors.text : colors.textSecondary },
+                    { color: tab === 'obligations' ? colors.primary : colors.textSecondary },
                   ]}
                 >
                   Tagihan & Utang
@@ -570,17 +566,18 @@ export const PlanningScreen: React.FC = () => {
                 onPress={() => setTab('goals')}
                 style={[
                   styles.segBtn,
-                  tab === 'goals' && {
-                    backgroundColor: colors.surfaceElevated,
-                    borderColor: colors.borderStrong,
+                  {
+                    borderRadius: radius.pill,
                     borderWidth: 1,
+                    backgroundColor: tab === 'goals' ? colors.primarySoft : colors.surface,
+                    borderColor: tab === 'goals' ? colors.primary : colors.border,
                   },
                 ]}
               >
                 <Text
                   style={[
                     styles.segText,
-                    { color: tab === 'goals' ? colors.text : colors.textSecondary },
+                    { color: tab === 'goals' ? colors.primary : colors.textSecondary },
                   ]}
                 >
                   Target Tabungan
