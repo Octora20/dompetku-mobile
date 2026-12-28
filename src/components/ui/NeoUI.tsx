@@ -146,44 +146,7 @@ export const GlassBlurView: React.FC<{
   );
 };
 
-export const GlassBackdrop: React.FC = () => {
-  const { isDark } = useTheme();
-  return (
-    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-      <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}>
-        <Defs>
-          <RadialGradient id="glow1" cx="50%" cy="12%" rx="65%" ry="35%">
-            <Stop
-              offset="0%"
-              stopColor={isDark ? '#3B82F6' : '#60A5FA'}
-              stopOpacity={isDark ? '0.16' : '0.26'}
-            />
-            <Stop offset="100%" stopColor={isDark ? '#050507' : '#EEF2F8'} stopOpacity="0" />
-          </RadialGradient>
-          <RadialGradient id="glow2" cx="50%" cy="50%" rx="65%" ry="35%">
-            <Stop
-              offset="0%"
-              stopColor={isDark ? '#10B981' : '#38BDF8'}
-              stopOpacity={isDark ? '0.10' : '0.22'}
-            />
-            <Stop offset="100%" stopColor={isDark ? '#050507' : '#EEF2F8'} stopOpacity="0" />
-          </RadialGradient>
-          <RadialGradient id="glow3" cx="50%" cy="88%" rx="65%" ry="35%">
-            <Stop
-              offset="0%"
-              stopColor={isDark ? '#8B5CF6' : '#A78BFA'}
-              stopOpacity={isDark ? '0.12' : '0.20'}
-            />
-            <Stop offset="100%" stopColor={isDark ? '#050507' : '#EEF2F8'} stopOpacity="0" />
-          </RadialGradient>
-        </Defs>
-        <Rect x="0" y="0" width="100%" height="100%" fill="url(#glow1)" />
-        <Rect x="0" y="0" width="100%" height="100%" fill="url(#glow2)" />
-        <Rect x="0" y="0" width="100%" height="100%" fill="url(#glow3)" />
-      </Svg>
-    </View>
-  );
-};
+export const GlassBackdrop: React.FC = () => null;
 
 export const NeoCard: React.FC<{
   children: React.ReactNode;

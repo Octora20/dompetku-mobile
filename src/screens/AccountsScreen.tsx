@@ -20,6 +20,7 @@ import {
 } from 'lucide-react-native';
 import { useAppData } from '../context/AppDataContext';
 import { useTheme } from '../context/ThemeContext';
+import { useLanguage } from '../context/LanguageContext';
 import { supabase } from '../lib/supabase';
 import { Account } from '../types/database';
 import { formatRupiah } from '../lib/formatters';
@@ -44,6 +45,7 @@ export const AccountsScreen: React.FC = () => {
     refreshing,
   } = useAppData();
   const { theme, getBlurTarget, registerBlurTarget } = useTheme();
+  const { t } = useLanguage();
   const { colors } = theme;
   const insets = useSafeAreaInsets();
   const setBlurRef = useCallback(
@@ -134,7 +136,7 @@ export const AccountsScreen: React.FC = () => {
             : isEwallet
             ? 'rgba(236, 72, 153, 0.22)'
             : 'rgba(52, 211, 153, 0.24)';
-          let typeLabel = isBank ? 'BANK' : isEwallet ? 'E-WALLET' : 'TUNAI';
+          let typeLabel = isBank ? 'BANK' : isEwallet ? 'E-WALLET' : t('cashLabel');
 
           if (isBca) {
             cardBase = '#003B8E';
@@ -253,7 +255,7 @@ export const AccountsScreen: React.FC = () => {
 
               {/* Balance */}
               <View style={styles.cardBalanceWrap}>
-                <Text style={styles.cardBalanceLabel}>SALDO TERCATAT</Text>
+                <Text style={styles.cardBalanceLabel}>{t('recordedBalance')}</Text>
                 <Text style={styles.cardBalanceVal} numberOfLines={1}>
                   {formatRupiah(acc.current_balance, isBalanceHidden)}
                 </Text>
@@ -269,7 +271,7 @@ export const AccountsScreen: React.FC = () => {
                   style={styles.cardReconcileBtn}
                 >
                   <SlidersHorizontal size={11} color="#FFFFFF" strokeWidth={2.2} />
-                  <Text style={styles.cardReconcileText}>Rekonsiliasi</Text>
+                  <Text style={styles.cardReconcileText}>{t('reconcile')}</Text>
                 </TouchableOpacity>
               </View>
             </TouchableOpacity>
@@ -306,17 +308,17 @@ export const AccountsScreen: React.FC = () => {
             >
               <View style={{ flex: 1, paddingRight: 10 }}>
                 <Text style={[styles.headerTitle, { color: colors.text }]} numberOfLines={1}>
-                  Rekening & Dompet
+                  {t('accountsTitle')}
                 </Text>
                 <Text style={[styles.headerSub, { color: colors.textSecondary }]} numberOfLines={1}>
-                  Total Saldo Aktif:{' '}
+                  {t('totalActiveBalance')}:{' '}
                   <Text style={{ fontWeight: '800', color: colors.incomeText }}>
                     {formatRupiah(totalBalance, isBalanceHidden)}
                   </Text>
                 </Text>
               </View>
               <NeoButton
-                title="Tambah"
+                title={t('add')}
                 variant="primary"
                 compact
                 icon={<Plus size={14} color="#FFF" strokeWidth={2.6} />}

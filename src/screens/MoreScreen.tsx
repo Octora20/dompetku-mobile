@@ -23,6 +23,7 @@ import {
 } from 'lucide-react-native';
 import { useAppData } from '../context/AppDataContext';
 import { useTheme } from '../context/ThemeContext';
+import { useLanguage } from '../context/LanguageContext';
 import { appFonts, radius } from '../theme/glass';
 import { BlurTargetView, GlassBackdrop, GlassBlurView, NeoCard, ProgressiveEdgeBlur } from '../components/ui/NeoUI';
 
@@ -30,6 +31,7 @@ export const MoreScreen: React.FC = () => {
   const navigation = useNavigation<any>();
   const { session, logout } = useAppData();
   const { theme, getBlurTarget, registerBlurTarget } = useTheme();
+  const { t } = useLanguage();
   const { colors } = theme;
   const insets = useSafeAreaInsets();
   const setBlurRef = useCallback(
@@ -41,27 +43,27 @@ export const MoreScreen: React.FC = () => {
 
   const menuGroups = [
     {
-      title: 'PERENCANAAN & ANGGARAN',
+      title: t('groupPlanning'),
       items: [
-        { route: 'Planning', label: 'Perencanaan', desc: 'Tagihan, utang & target', icon: Target },
-        { route: 'Budgets', label: 'Anggaran Bulanan', desc: 'Atur batas belanja', icon: PieChart },
-        { route: 'Categories', label: 'Kategori Keuangan', desc: 'Pemasukan & pengeluaran', icon: Tags },
-        { route: 'MasterItems', label: 'Master Barang', desc: 'Daftar barang rencana', icon: FolderKanban },
+        { route: 'Planning', label: t('planning'), desc: t('planningDesc'), icon: Target },
+        { route: 'Budgets', label: t('budgets'), desc: t('budgetsDesc'), icon: PieChart },
+        { route: 'Categories', label: t('categories'), desc: t('categoriesDesc'), icon: Tags },
+        { route: 'MasterItems', label: t('masterItems'), desc: t('masterItemsDesc'), icon: FolderKanban },
       ],
     },
     {
-      title: 'ASET & LAPORAN',
+      title: t('groupAssets'),
       items: [
-        { route: 'Assets', label: 'Aset & Kekayaan', desc: 'Portofolio & nilai aset', icon: Building2 },
-        { route: 'Business', label: 'Keuangan Usaha', desc: 'Arus kas & P&L bisnis', icon: Briefcase },
-        { route: 'SharedWallet', label: 'Dompet Bersama', desc: 'Kolaborasi & patungan', icon: Users },
-        { route: 'Reports', label: 'Laporan & Analisis', desc: 'Grafik & ringkasan', icon: BarChart3 },
+        { route: 'Assets', label: t('assets'), desc: t('assetsDesc'), icon: Building2 },
+        { route: 'Business', label: t('business'), desc: t('businessDesc'), icon: Briefcase },
+        { route: 'SharedWallet', label: t('sharedWallet'), desc: t('sharedWalletDesc'), icon: Users },
+        { route: 'Reports', label: t('reports'), desc: t('reportsDesc'), icon: BarChart3 },
       ],
     },
     {
-      title: 'LAINNYA',
+      title: t('groupMore'),
       items: [
-        { route: 'Settings', label: 'Pengaturan', desc: 'Profil & workspace', icon: Settings },
+        { route: 'Settings', label: t('settings'), desc: t('settingsDesc'), icon: Settings },
       ],
     },
   ] as const;
@@ -132,7 +134,7 @@ export const MoreScreen: React.FC = () => {
                       pressed && { opacity: 0.65 },
                     ]}
                   >
-                    <View style={[styles.listIconCircle, { backgroundColor: colors.surfaceSubtle }]}>
+                    <View style={styles.listIconCircle}>
                       <Icon size={18} color={colors.textSecondary} strokeWidth={2.1} />
                     </View>
                     <View style={{ flex: 1, paddingRight: 8 }}>
@@ -165,7 +167,7 @@ export const MoreScreen: React.FC = () => {
         >
           <LogOut size={15} color={colors.dangerText} strokeWidth={2.3} />
           <Text style={[styles.logoutText, { color: colors.dangerText }]}>
-            Keluar dari Akun
+            {t('logout')}
           </Text>
         </Pressable>
           </ScrollView>
@@ -198,10 +200,10 @@ export const MoreScreen: React.FC = () => {
               style={styles.headerBubble}
             >
               <Text style={[styles.pageTitle, { color: colors.text }]} numberOfLines={1}>
-                Menu Lainnya
+                {t('moreTitle')}
               </Text>
               <Text style={[styles.pageSub, { color: colors.textSecondary }]} numberOfLines={1}>
-                Akses seluruh modul & pengaturan DompetKu
+                {t('moreSubtitle')}
               </Text>
             </GlassBlurView>
           </View>
@@ -291,7 +293,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 7,
     paddingVertical: 11,
-    borderRadius: radius.md,
+    borderRadius: 10,
     borderWidth: 1,
   },
   logoutText: {
@@ -312,6 +314,7 @@ const styles = StyleSheet.create({
   groupCard: {
     padding: 0,
     paddingHorizontal: 14,
+    borderRadius: 10,
     overflow: 'hidden',
   },
   listRow: {
@@ -321,9 +324,8 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   listIconCircle: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
+    width: 24,
+    height: 24,
     alignItems: 'center',
     justifyContent: 'center',
   },

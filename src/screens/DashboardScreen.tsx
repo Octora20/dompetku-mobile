@@ -3,6 +3,7 @@ import {
   Animated,
   View,
   Text,
+  Modal,
   ScrollView,
   RefreshControl,
   TouchableOpacity,
@@ -28,6 +29,7 @@ import {
 } from 'lucide-react-native';
 import { useAppData } from '../context/AppDataContext';
 import { useTheme } from '../context/ThemeContext';
+import { useLanguage } from '../context/LanguageContext';
 import {
   formatDate,
   formatRupiah,
@@ -62,6 +64,7 @@ export const DashboardScreen: React.FC<{ navigation: any }> = ({ navigation }) =
     refreshing,
   } = useAppData();
   const { theme, getBlurTarget, registerBlurTarget } = useTheme();
+  const { t } = useLanguage();
   const { colors } = theme;
   const insets = useSafeAreaInsets();
   const setBlurRef = useCallback(
@@ -77,6 +80,7 @@ export const DashboardScreen: React.FC<{ navigation: any }> = ({ navigation }) =
 
   const [monthModalOpen, setMonthModalOpen] = useState(false);
   const [selectedMonthKey, setSelectedMonthKey] = useState(getCurrentMonthKey());
+  const [pickerYear, setPickerYear] = useState(() => new Date().getFullYear());
 
   const monthNamesShort = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
   const monthNamesFull = [
@@ -183,10 +187,10 @@ export const DashboardScreen: React.FC<{ navigation: any }> = ({ navigation }) =
   );
 
   const wsOptions = [
-    { value: 'all', label: 'Semua Workspace' },
-    { value: 'personal', label: 'Keuangan Pribadi' },
-    { value: 'business', label: 'Keuangan Usaha' },
-    { value: 'shared', label: 'Dompet Bersama' },
+    { value: 'all', label: t('wsAll') },
+    { value: 'personal', label: t('wsPersonal') },
+    { value: 'business', label: t('wsBusiness') },
+    { value: 'shared', label: t('wsShared') },
     ...workspaces
       .filter(
         (w) =>
@@ -197,13 +201,13 @@ export const DashboardScreen: React.FC<{ navigation: any }> = ({ navigation }) =
   ];
 
   const currentWsLabel =
-    wsOptions.find((w) => w.value === selectedWorkspace)?.label || 'Semua Workspace';
+    wsOptions.find((w) => w.value === selectedWorkspace)?.label || t('wsAll');
 
   return (
     <View style={[styles.safeArea, { backgroundColor: colors.bg }]}>
       <BlurTargetView ref={setBlurRef} style={{ flex: 1 }}>
         <View style={{ flex: 1, backgroundColor: colors.bg }}>
-          <GlassBackdrop />
+          {/* <GlassBackdrop /> */}
           <ScrollView
           contentContainerStyle={[
             styles.scrollContent,
@@ -223,7 +227,7 @@ export const DashboardScreen: React.FC<{ navigation: any }> = ({ navigation }) =
         <View style={styles.heroSection}>
           <View style={styles.heroLabelRow}>
             <Text style={[styles.heroLabel, { color: colors.textSecondary }]}>
-              Total Saldo Kas & Bank
+              {t('totalBalance')}
             </Text>
             <TouchableOpacity onPress={toggleBalanceHidden} hitSlop={8}>
               {isBalanceHidden ? (
@@ -240,67 +244,82 @@ export const DashboardScreen: React.FC<{ navigation: any }> = ({ navigation }) =
           >
             {formatRupiah(totalBalance, isBalanceHidden)}
           </Text>
-          <View style={styles.heroMetaRow}>
-            <View style={[styles.heroDot, { backgroundColor: colors.income }]} />
-            <Text style={[styles.heroMeta, { color: colors.textMuted }]}>
-              {filteredAccounts.length} Rekening Aktif • {currentMonthLabel}
-            </Text>
+          <Text style={[styles.heroMeta, { color: colors.textMuted, marginTop: 4 }]}>
+            {filteredAccounts.length} {t('activeAccounts')}
+          </Text>
+        </View>
+
+        {/* Unified Cash Flow Summary Card (Pemasukan + Pengeluaran + Net Cash Flow) */}
+        <NeoCard style={{ padding: 0, overflow: 'hidden' }}>
+          <View style={{ flexDirection: 'row' }}>
+            <View style={{ flex: 1, padding: 14 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6 }}>
+                <View style={[styles.circleIcon, { width: 26, height: 26, borderRadius: 13, backgroundColor: colors.income }]}>
+                  <ArrowDown size={13} color="#FFFFFF" strokeWidth={2.6} />
+                </View>
+                <Text style={[styles.kpiLabel, { color: colors.textSecondary }]}>{t('income')}</Text>
+              </View>
+              <Text
+                style={[styles.kpiValue, { color: colors.text, fontSize: 17 }]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+              >
+                {formatRupiah(incomeTotal, isBalanceHidden)}
+              </Text>
+              <Text style={[styles.kpiSub, { color: colors.textMuted, marginTop: 2 }]}>
+                {incomeTransactions.length} {t('txIn')}
+              </Text>
+            </View>
+
+            <View style={{ width: StyleSheet.hairlineWidth, backgroundColor: colors.divider }} />
+
+            <View style={{ flex: 1, padding: 14 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6 }}>
+                <View style={[styles.circleIcon, { width: 26, height: 26, borderRadius: 13, backgroundColor: colors.expense }]}>
+                  <ArrowUp size={13} color="#FFFFFF" strokeWidth={2.6} />
+                </View>
+                <Text style={[styles.kpiLabel, { color: colors.textSecondary }]}>{t('expense')}</Text>
+              </View>
+              <Text
+                style={[styles.kpiValue, { color: colors.text, fontSize: 17 }]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+              >
+                {formatRupiah(expenseTotal, isBalanceHidden)}
+              </Text>
+              <Text style={[styles.kpiSub, { color: colors.textMuted, marginTop: 2 }]}>
+                {expenseTransactions.length} {t('txOut')}
+              </Text>
+            </View>
           </View>
-        </View>
 
-        {/* Income & Expense 2-Column Glass Cards */}
-        <View style={styles.kpiRow}>
-          <NeoCard style={styles.kpiHalfCard}>
-            <View style={[styles.circleIcon, { backgroundColor: colors.income }]}>
-              <ArrowDown size={17} color="#FFFFFF" strokeWidth={2.6} />
-            </View>
-            <Text
-              style={[styles.kpiValue, { color: colors.text }]}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-            >
-              {formatRupiah(incomeTotal, isBalanceHidden)}
-            </Text>
-            <Text style={[styles.kpiLabel, { color: colors.textSecondary }]}>Pemasukan</Text>
-            <Text style={[styles.kpiSub, { color: colors.textMuted }]}>
-              {incomeTransactions.length} transaksi masuk
-            </Text>
-          </NeoCard>
-
-          <NeoCard style={styles.kpiHalfCard}>
-            <View style={[styles.circleIcon, { backgroundColor: colors.expense }]}>
-              <ArrowUp size={17} color="#FFFFFF" strokeWidth={2.6} />
-            </View>
-            <Text
-              style={[styles.kpiValue, { color: colors.text }]}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-            >
-              {formatRupiah(expenseTotal, isBalanceHidden)}
-            </Text>
-            <Text style={[styles.kpiLabel, { color: colors.textSecondary }]}>Pengeluaran</Text>
-            <Text style={[styles.kpiSub, { color: colors.textMuted }]}>
-              {expenseTransactions.length} transaksi keluar
-            </Text>
-          </NeoCard>
-        </View>
-
-        {/* Net Cash Flow Card */}
-        <NeoCard style={{ marginTop: 12 }}>
-          <View style={styles.netRow}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
+          <View
+            style={[
+              styles.netRow,
+              {
+                paddingHorizontal: 14,
+                paddingVertical: 12,
+                borderTopWidth: StyleSheet.hairlineWidth,
+                borderTopColor: colors.divider,
+              },
+            ]}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
               <View
                 style={[
                   styles.netIconBox,
                   {
+                    width: 32,
+                    height: 32,
+                    borderRadius: 10,
                     backgroundColor: isNetPositive ? colors.incomeSoft : colors.dangerSoft,
                   },
                 ]}
               >
                 {isNetPositive ? (
-                  <TrendingUp size={18} color={colors.income} strokeWidth={2.4} />
+                  <TrendingUp size={16} color={colors.income} strokeWidth={2.4} />
                 ) : (
-                  <TrendingDown size={18} color={colors.danger} strokeWidth={2.4} />
+                  <TrendingDown size={16} color={colors.danger} strokeWidth={2.4} />
                 )}
               </View>
               <View style={{ flex: 1 }}>
@@ -310,7 +329,7 @@ export const DashboardScreen: React.FC<{ navigation: any }> = ({ navigation }) =
                 <Text
                   style={[
                     styles.netValue,
-                    { color: isNetPositive ? colors.incomeText : colors.dangerText },
+                    { color: isNetPositive ? colors.incomeText : colors.dangerText, fontSize: 15 },
                   ]}
                   numberOfLines={1}
                   adjustsFontSizeToFit
@@ -321,7 +340,7 @@ export const DashboardScreen: React.FC<{ navigation: any }> = ({ navigation }) =
               </View>
             </View>
             <NeoBadge
-              label={`Simpanan ${savingsRate}%`}
+              label={`${t('savings')} ${savingsRate}%`}
               bg={savingsRate >= 20 ? colors.incomeSoft : colors.warningSoft}
               color={savingsRate >= 20 ? colors.incomeText : colors.warningText}
             />
@@ -334,12 +353,12 @@ export const DashboardScreen: React.FC<{ navigation: any }> = ({ navigation }) =
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <Activity size={16} color={colors.primary} strokeWidth={2.3} />
               <Text style={[styles.sectionTitle, { color: colors.text }]}>
-                Arus Kas 7 Hari Terakhir
+                {t('cashFlow7Days')}
               </Text>
             </View>
             <View style={{ flexDirection: 'row', gap: 6 }}>
-              <NeoBadge label="Masuk" bg={colors.incomeSoft} color={colors.incomeText} />
-              <NeoBadge label="Keluar" bg={colors.expenseSoft} color={colors.expenseText} />
+              <NeoBadge label={t('inLabel')} bg={colors.incomeSoft} color={colors.incomeText} />
+              <NeoBadge label={t('outLabel')} bg={colors.expenseSoft} color={colors.expenseText} />
             </View>
           </View>
 
@@ -383,7 +402,7 @@ export const DashboardScreen: React.FC<{ navigation: any }> = ({ navigation }) =
         {/* Status Kesehatan Kas */}
         <NeoCard style={{ marginTop: 12 }}>
           <Text style={[styles.healthKicker, { color: colors.textMuted }]}>
-            STATUS KESEHATAN KAS
+            {t('cashHealth')}
           </Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 }}>
             <View
@@ -393,18 +412,16 @@ export const DashboardScreen: React.FC<{ navigation: any }> = ({ navigation }) =
               ]}
             />
             <Text style={[styles.healthTitle, { color: colors.text }]}>
-              {isNetPositive ? 'Surplus Finansial' : 'Defisit Pengeluaran'}
+              {isNetPositive ? t('surplusTitle') : t('deficitTitle')}
             </Text>
           </View>
           <Text style={[styles.healthDesc, { color: colors.textSecondary }]}>
-            {isNetPositive
-              ? 'Arus kas Anda bertumbuh sehat dengan penerimaan lebih tinggi dibanding beban.'
-              : 'Pengeluaran melebihi pemasukan. Evaluasi pos biaya non-esensial Anda.'}
+            {isNetPositive ? t('surplusDesc') : t('deficitDesc')}
           </Text>
           <View style={[styles.healthStats, { borderTopColor: colors.divider }]}>
             <View style={styles.healthRow}>
               <Text style={[styles.healthKey, { color: colors.textSecondary }]}>
-                Plafon Anggaran:
+                {t('budgetLimit')}
               </Text>
               <Text style={[styles.healthVal, { color: colors.text }]}>
                 {formatRupiah(totalBudgetLimit, isBalanceHidden)}
@@ -412,7 +429,7 @@ export const DashboardScreen: React.FC<{ navigation: any }> = ({ navigation }) =
             </View>
             <View style={styles.healthRow}>
               <Text style={[styles.healthKey, { color: colors.textSecondary }]}>
-                Sisa Plafon:
+                {t('remainingBudget')}
               </Text>
               <Text style={[styles.healthVal, { color: colors.text }]}>
                 {formatRupiah(sisaPlafon, isBalanceHidden)}
@@ -420,7 +437,7 @@ export const DashboardScreen: React.FC<{ navigation: any }> = ({ navigation }) =
             </View>
             <View style={styles.healthRow}>
               <Text style={[styles.healthKey, { color: colors.textSecondary }]}>
-                Kewajiban Belum Lunas:
+                {t('unpaidObligations')}
               </Text>
               <Text style={[styles.healthVal, { color: colors.dangerText }]}>
                 {formatRupiah(totalObligations, isBalanceHidden)}
@@ -433,22 +450,22 @@ export const DashboardScreen: React.FC<{ navigation: any }> = ({ navigation }) =
         <NeoCard style={{ marginTop: 12, padding: 0, overflow: 'hidden' }}>
           <View style={[styles.recentHeader, { borderBottomColor: colors.divider }]}>
             <View>
-              <Text style={[styles.sectionTitle, { color: colors.text }]}>Terbaru</Text>
+              <Text style={[styles.sectionTitle, { color: colors.text }]}>{t('recentTitle')}</Text>
               <Text style={[styles.recentSub, { color: colors.textMuted }]}>
-                5 mutasi terakhir tersimpan
+                {t('recentSub')}
               </Text>
             </View>
             <TouchableOpacity onPress={() => navigation.navigate('Transaksi')}>
               <Text style={[styles.seeAllText, { color: colors.textSecondary }]}>
-                Lihat semua
+                {t('seeAll')}
               </Text>
             </TouchableOpacity>
           </View>
 
           {filteredTransactions.length === 0 ? (
             <View style={{ padding: 28, alignItems: 'center' }}>
-              <Text style={{ fontSize: 13, fontWeight: '600', color: colors.textMuted }}>
-                Belum ada transaksi tersimpan.
+              <Text style={{ fontFamily: appFonts.semibold, fontSize: 13, fontWeight: '600', color: colors.textMuted }}>
+                {t('noTxYet')}
               </Text>
             </View>
           ) : (
@@ -609,51 +626,109 @@ export const DashboardScreen: React.FC<{ navigation: any }> = ({ navigation }) =
         </View>
       </View>
 
-      {/* Top-anchored Month Filter Dropdown */}
-      {monthModalOpen ? (
-        <View
-          style={[styles.wsDropdownPortal, { top: topBarHeight + 4 }]}
-          pointerEvents="box-none"
+      {/* Month Picker Modal (matching DatePickerModal style) */}
+      <Modal
+        visible={monthModalOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setMonthModalOpen(false)}
+      >
+        <Pressable
+          style={{
+            flex: 1,
+            backgroundColor: 'rgba(0,0,0,0.55)',
+            justifyContent: 'center',
+            alignItems: 'center',
+            padding: 20,
+          }}
+          onPress={() => setMonthModalOpen(false)}
         >
           <Pressable
-            style={styles.wsBackdrop}
-            onPress={() => setMonthModalOpen(false)}
-          />
-          <View
-            style={[
-              styles.wsDropdownCard,
-              {
-                right: 16,
-                left: undefined,
-                width: 210,
-                maxHeight: 320,
-                borderColor: colors.navBorder,
-                backgroundColor: colors.navBg,
-                ...theme.cardShadow,
-              },
-            ]}
+            onPress={(e) => e.stopPropagation()}
+            style={{
+              width: '100%',
+              maxWidth: 340,
+              backgroundColor: theme.isDark ? '#181A20' : '#FFFFFF',
+              borderRadius: radius.lg,
+              borderWidth: 1,
+              borderColor: colors.navBorder,
+              padding: 16,
+              ...theme.cardShadow,
+            }}
           >
-            <ScrollView showsVerticalScrollIndicator={false}>
-              {monthOptions.map((m, idx) => {
-                const active = m.key === selectedMonthKey;
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                marginBottom: 14,
+              }}
+            >
+              <Text
+                style={{
+                  fontFamily: appFonts.extrabold,
+                  fontSize: 15,
+                  fontWeight: '800',
+                  color: colors.text,
+                }}
+              >
+                {t('pickMonth')}
+              </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <TouchableOpacity
+                  onPress={() => setPickerYear((y) => y - 1)}
+                  style={{
+                    width: 30,
+                    height: 30,
+                    borderRadius: 15,
+                    backgroundColor: colors.surfaceSubtle,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Text style={{ fontFamily: appFonts.bold, fontSize: 15, color: colors.text }}>‹</Text>
+                </TouchableOpacity>
+                <Text style={{ fontFamily: appFonts.bold, fontSize: 14, color: colors.text, minWidth: 42, textAlign: 'center' }}>
+                  {pickerYear}
+                </Text>
+                <TouchableOpacity
+                  onPress={() => setPickerYear((y) => y + 1)}
+                  style={{
+                    width: 30,
+                    height: 30,
+                    borderRadius: 15,
+                    backgroundColor: colors.surfaceSubtle,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Text style={{ fontFamily: appFonts.bold, fontSize: 15, color: colors.text }}>›</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {monthNamesShort.map((mName, idx) => {
+                const key = `${pickerYear}-${String(idx + 1).padStart(2, '0')}`;
+                const active = key === selectedMonthKey;
                 return (
                   <TouchableOpacity
-                    key={m.key}
+                    key={key}
+                    activeOpacity={0.75}
                     onPress={() => {
-                      setSelectedMonthKey(m.key);
+                      setSelectedMonthKey(key);
                       setMonthModalOpen(false);
                     }}
-                    style={[
-                      {
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        paddingHorizontal: 14,
-                        paddingVertical: 11,
-                        backgroundColor: active ? colors.primarySoft : 'transparent',
-                      },
-                      idx > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.divider },
-                    ]}
+                    style={{
+                      width: '31%',
+                      paddingVertical: 11,
+                      borderRadius: radius.md,
+                      borderWidth: 1,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      backgroundColor: active ? colors.primarySoft : colors.surfaceSubtle,
+                      borderColor: active ? colors.primary : colors.border,
+                    }}
                   >
                     <Text
                       style={{
@@ -662,16 +737,37 @@ export const DashboardScreen: React.FC<{ navigation: any }> = ({ navigation }) =
                         color: active ? colors.primary : colors.text,
                       }}
                     >
-                      {m.label}
+                      {mName}
                     </Text>
-                    {active ? <Check size={14} color={colors.primary} strokeWidth={2.6} /> : null}
                   </TouchableOpacity>
                 );
               })}
-            </ScrollView>
-          </View>
-        </View>
-      ) : null}
+            </View>
+
+            <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
+              <NeoButton
+                title={t('thisMonth')}
+                variant="secondary"
+                compact
+                onPress={() => {
+                  const now = new Date();
+                  setPickerYear(now.getFullYear());
+                  setSelectedMonthKey(getCurrentMonthKey());
+                  setMonthModalOpen(false);
+                }}
+                style={{ flex: 1, borderRadius: radius.pill }}
+              />
+              <NeoButton
+                title={t('close')}
+                variant="primary"
+                compact
+                onPress={() => setMonthModalOpen(false)}
+                style={{ flex: 1, borderRadius: radius.pill }}
+              />
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
 
       {/* Top-anchored Workspace Dropdown */}
       {wsMounted ? (

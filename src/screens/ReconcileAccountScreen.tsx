@@ -10,9 +10,10 @@ import {
 } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ArrowUpRight, ArrowDownRight, HelpCircle, Eye } from 'lucide-react-native';
+import { ArrowUpRight, ArrowDownRight, HelpCircle, Eye, Check, ChevronRight } from 'lucide-react-native';
 import { useAppData } from '../context/AppDataContext';
 import { useTheme } from '../context/ThemeContext';
+import { useLanguage } from '../context/LanguageContext';
 import { AccountingEngine, ReconciliationReason } from '../lib/accounting';
 import { Account } from '../types/database';
 import {
@@ -35,6 +36,7 @@ export const ReconcileAccountScreen: React.FC = () => {
   const { session, filteredAccounts, categories, isBalanceHidden, refresh } =
     useAppData();
   const { theme } = useTheme();
+  const { t } = useLanguage();
   const { colors } = theme;
   const insets = useSafeAreaInsets();
 
@@ -51,6 +53,7 @@ export const ReconcileAccountScreen: React.FC = () => {
   const [notes, setNotes] = useState('');
   const [reconcileErr, setReconcileErr] = useState('');
   const [saving, setSaving] = useState(false);
+  const [openRecPicker, setOpenRecPicker] = useState<'category' | 'account' | null>(null);
 
   function handleActualChange(raw: string) {
     const formatted = formatNumberWithDots(raw);
@@ -138,8 +141,8 @@ export const ReconcileAccountScreen: React.FC = () => {
   return (
     <ScreenHeaderShell
       blurKey="ReconcileAccount"
-      title="Rekonsiliasi Saldo"
-      subtitle="Sesuaikan saldo tercatat dengan saldo nyata"
+      title={t('reconcileTitle')}
+      subtitle={t('reconcileSubtitle')}
     >
       {(contentTopPadding) => (
         <KeyboardAvoidingView
@@ -179,16 +182,16 @@ export const ReconcileAccountScreen: React.FC = () => {
               },
             ]}
           >
-            <Text style={{ fontSize: 12, fontWeight: '500', color: colors.textSecondary }}>
-              Saldo Tercatat Saat Ini:
+            <Text style={{ fontFamily: appFonts.medium, fontSize: 12, fontWeight: '500', color: colors.textSecondary }}>
+              {t('recordedNow')}
             </Text>
-            <Text style={{ fontSize: 16, fontWeight: '800', color: colors.text }}>
+            <Text style={{ fontFamily: appFonts.extrabold, fontSize: 16, fontWeight: '800', color: colors.text }}>
               {formatRupiah(recordedBal)}
             </Text>
           </View>
 
           <NeoInput
-            label="Saldo Nyata Sebenarnya (Rp)"
+            label={t('actualBalanceLabel')}
             prefix="Rp"
             keyboardType="numeric"
             value={actualBalanceInput}
@@ -214,12 +217,12 @@ export const ReconcileAccountScreen: React.FC = () => {
               },
             ]}
           >
-            <Text style={{ fontSize: 11, fontWeight: '700', color: colors.text }}>
-              Selisih (Nyata − Tercatat)
+            <Text style={{ fontFamily: appFonts.bold, fontSize: 11, fontWeight: '700', color: colors.text }}>
+              {t('diffLabel')}
             </Text>
-            <Text style={{ fontSize: 13, fontWeight: '800', color: colors.text }}>
+            <Text style={{ fontFamily: appFonts.extrabold, fontSize: 13, fontWeight: '800', color: colors.text }}>
               {diff === 0
-                ? 'Rp0 (Sesuai)'
+                ? t('matchedLabel')
                 : `${diff > 0 ? '+' : '-'}${formatRupiah(Math.abs(diff))}`}
             </Text>
           </View>
@@ -227,30 +230,30 @@ export const ReconcileAccountScreen: React.FC = () => {
           {hasDiff ? (
             <View style={{ marginTop: 14 }}>
               <Text style={[styles.sectionSubLabel, { color: colors.textMuted }]}>
-                PENYEBAB SELISIH SALDO
+                {t('reasonHeading')}
               </Text>
               {(
                 [
                   {
                     key: 'forgotten_expense',
-                    title: '1. Pengeluaran terlupakan',
-                    desc: 'Dicatat sebagai Expense. Memengaruhi Total Pengeluaran, Net Cash Flow & saldo.',
+                    title: t('r1Title'),
+                    desc: t('r1Desc'),
                     bg: colors.dangerSoft,
                     border: colors.danger,
                     icon: <ArrowUpRight size={14} color={colors.dangerText} strokeWidth={2.6} />,
                   },
                   {
                     key: 'forgotten_income',
-                    title: '2. Pemasukan terlupakan',
-                    desc: 'Dicatat sebagai Income. Memengaruhi Total Pemasukan, Net Cash Flow & saldo.',
+                    title: t('r2Title'),
+                    desc: t('r2Desc'),
                     bg: colors.incomeSoft,
                     border: colors.income,
                     icon: <ArrowDownRight size={14} color={colors.incomeText} strokeWidth={2.6} />,
                   },
                   {
                     key: 'unknown_adjustment',
-                    title: '3. Selisih tidak diketahui',
-                    desc: 'Dicatat sebagai Adjustment. Tidak memengaruhi Cash Flow, tetap ubah Total Saldo.',
+                    title: t('r3Title'),
+                    desc: t('r3Desc'),
                     bg: colors.warningSoft,
                     border: colors.warning,
                     icon: <HelpCircle size={14} color={colors.warningText} strokeWidth={2.4} />,
@@ -308,41 +311,154 @@ export const ReconcileAccountScreen: React.FC = () => {
                     },
                   ]}
                 >
-                  <NeoPickerField
-                    label={`Kategori (${
-                      reason === 'forgotten_expense' ? 'Pengeluaran' : 'Pemasukan'
-                    })`}
-                    value={categoryId}
-                    onSelect={setCategoryId}
-                    searchable
-                    placeholder="Pilih kategori (opsional)..."
-                    options={[
-                      { value: '', label: 'Tanpa Kategori / Umum' },
-                      ...categories
-                        .filter((c) =>
-                          reason === 'forgotten_expense'
-                            ? c.type === 'expense'
-                            : c.type === 'income'
-                        )
-                        .map((c) => ({
-                          value: c.id,
-                          label: c.name,
-                          icon: getCategoryIconComponent(c.icon, 14, colors.text),
-                        })),
-                    ]}
-                  />
-                  <NeoPickerField
-                    label="Rekening"
-                    value={txAccountId}
-                    onSelect={setTxAccountId}
-                    options={filteredAccounts.map((a) => ({
-                      value: a.id,
-                      label: a.name,
-                      subtitle: formatRupiah(a.current_balance, isBalanceHidden),
-                    }))}
-                  />
+                  <TouchableOpacity
+                    activeOpacity={0.7}
+                    onPress={() => setOpenRecPicker((p) => (p === 'category' ? null : 'category'))}
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      minHeight: 46,
+                      gap: 10,
+                      borderBottomWidth: StyleSheet.hairlineWidth,
+                      borderBottomColor: colors.divider,
+                      marginBottom: openRecPicker === 'category' ? 0 : 8,
+                    }}
+                  >
+                    <Text
+                      numberOfLines={1}
+                      style={{
+                        fontFamily: appFonts.semibold,
+                        fontSize: 13,
+                        color: colors.textSecondary,
+                        flexShrink: 0,
+                      }}
+                    >
+                      {reason === 'forgotten_expense' ? t('expense') : t('income')}
+                    </Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1, justifyContent: 'flex-end' }}>
+                      <Text
+                        numberOfLines={1}
+                        style={{
+                          fontFamily: appFonts.medium,
+                          fontSize: 13,
+                          color: categoryId ? colors.text : colors.placeholder,
+                          textAlign: 'right',
+                          flexShrink: 1,
+                        }}
+                      >
+                        {categoryId
+                          ? categories.find((c) => c.id === categoryId)?.name || t('noCategory')
+                          : t('noCategory')}
+                      </Text>
+                      <ChevronRight
+                        size={15}
+                        color={colors.textMuted}
+                        style={{ transform: [{ rotate: openRecPicker === 'category' ? '90deg' : '0deg' }] }}
+                      />
+                    </View>
+                  </TouchableOpacity>
+                  {openRecPicker === 'category' ? (
+                    <View style={{ backgroundColor: colors.surfaceSubtle, borderBottomWidth: 1, borderBottomColor: colors.divider, marginBottom: 8, paddingVertical: 4 }}>
+                      {[
+                        { id: '', name: t('noCategory'), icon: undefined },
+                        ...categories.filter((c) =>
+                          reason === 'forgotten_expense' ? c.type === 'expense' : c.type === 'income'
+                        ),
+                      ].map((c) => {
+                        const active = categoryId === c.id;
+                        return (
+                          <TouchableOpacity
+                            key={c.id || 'none'}
+                            onPress={() => {
+                              setCategoryId(c.id);
+                              setOpenRecPicker(null);
+                            }}
+                            style={{
+                              flexDirection: 'row',
+                              alignItems: 'center',
+                              justifyContent: 'space-between',
+                              paddingHorizontal: 14,
+                              paddingVertical: 10,
+                              backgroundColor: active ? colors.primarySoft : 'transparent',
+                            }}
+                          >
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                              {c.icon ? getCategoryIconComponent(c.icon, 14, colors.text) : null}
+                              <Text style={{ fontFamily: appFonts.medium, fontSize: 13, color: colors.text }}>
+                                {c.name}
+                              </Text>
+                            </View>
+                            {active ? <Check size={14} color={colors.primary} strokeWidth={2.6} /> : null}
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+                  ) : null}
+
+                  <TouchableOpacity
+                    activeOpacity={0.7}
+                    onPress={() => setOpenRecPicker((p) => (p === 'account' ? null : 'account'))}
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      minHeight: 46,
+                      borderBottomWidth: StyleSheet.hairlineWidth,
+                      borderBottomColor: colors.divider,
+                      marginBottom: openRecPicker === 'account' ? 0 : 10,
+                    }}
+                  >
+                    <Text style={{ fontFamily: appFonts.semibold, fontSize: 13, color: colors.textSecondary }}>
+                      {t('accountLabel')}
+                    </Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1, justifyContent: 'flex-end' }}>
+                      <Text numberOfLines={1} style={{ fontFamily: appFonts.medium, fontSize: 13, color: colors.text }}>
+                        {(() => {
+                          const sel = filteredAccounts.find((a) => a.id === txAccountId);
+                          return sel
+                            ? `${sel.name} (${formatRupiah(Number(sel.current_balance || 0), isBalanceHidden)})`
+                            : '-';
+                        })()}
+                      </Text>
+                      <ChevronRight
+                        size={15}
+                        color={colors.textMuted}
+                        style={{ transform: [{ rotate: openRecPicker === 'account' ? '90deg' : '0deg' }] }}
+                      />
+                    </View>
+                  </TouchableOpacity>
+                  {openRecPicker === 'account' ? (
+                    <View style={{ backgroundColor: colors.surfaceSubtle, borderBottomWidth: 1, borderBottomColor: colors.divider, marginBottom: 10, paddingVertical: 4 }}>
+                      {filteredAccounts.map((a) => {
+                        const active = txAccountId === a.id;
+                        return (
+                          <TouchableOpacity
+                            key={a.id}
+                            onPress={() => {
+                              setTxAccountId(a.id);
+                              setOpenRecPicker(null);
+                            }}
+                            style={{
+                              flexDirection: 'row',
+                              alignItems: 'center',
+                              justifyContent: 'space-between',
+                              paddingHorizontal: 14,
+                              paddingVertical: 10,
+                              backgroundColor: active ? colors.primarySoft : 'transparent',
+                            }}
+                          >
+                            <Text style={{ fontFamily: appFonts.medium, fontSize: 13, color: colors.text }}>
+                              {a.name} ({formatRupiah(Number(a.current_balance || 0), isBalanceHidden)})
+                            </Text>
+                            {active ? <Check size={14} color={colors.primary} strokeWidth={2.6} /> : null}
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+                  ) : null}
                   <NeoInput
-                    label="Nominal Transaksi (Rp)"
+                    label={t('txAmountLabel')}
                     prefix="Rp"
                     keyboardType="numeric"
                     value={txAmount}
@@ -352,16 +468,16 @@ export const ReconcileAccountScreen: React.FC = () => {
                     }}
                   />
                   <DatePickerField
-                    label="Tanggal Transaksi Sebenarnya"
+                    label={t('actualTxDate')}
                     value={txDate}
                     onChange={setTxDate}
                     placeholder="dd-mm-yyyy"
                   />
                   <NeoInput
-                    label="Deskripsi / Catatan"
+                    label={t('descNotesLabel')}
                     value={notes}
                     onChangeText={setNotes}
-                    placeholder="Contoh: Lupa catat beli kopi / cashback"
+                    placeholder={t('descNotesPlaceholder')}
                     containerStyle={{ marginBottom: 0 }}
                   />
                 </View>
@@ -376,16 +492,16 @@ export const ReconcileAccountScreen: React.FC = () => {
                   ]}
                 >
                   <DatePickerField
-                    label="Tanggal Penyesuaian"
+                    label={t('adjDateLabel')}
                     value={txDate}
                     onChange={setTxDate}
                     placeholder="dd-mm-yyyy"
                   />
                   <NeoInput
-                    label="Catatan Penyesuaian"
+                    label={t('adjNotesLabel')}
                     value={notes}
                     onChangeText={setNotes}
-                    placeholder="Contoh: Selisih kas fisik / biaya admin"
+                    placeholder={t('adjNotesPlaceholder')}
                     containerStyle={{ marginBottom: 0 }}
                   />
                 </View>
@@ -402,13 +518,17 @@ export const ReconcileAccountScreen: React.FC = () => {
               >
                 <View style={styles.previewHeader}>
                   <Eye size={13} color={colors.primary} strokeWidth={2.4} />
-                  <Text style={[styles.previewTitle, { color: colors.primary }]}>
-                    PREVIEW DAMPAK REKONSILIASI
+                  <Text
+                    style={[styles.previewTitle, { color: colors.primary, flex: 1, flexShrink: 1 }]}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                  >
+                    {t('previewImpactTitle')}
                   </Text>
                 </View>
                 <View style={styles.previewRow}>
                   <Text style={[styles.previewKey, { color: colors.textSecondary }]}>
-                    Tipe Pencatatan:
+                    {t('recordType')}
                   </Text>
                   <Text style={[styles.previewVal, { color: colors.text }]}>
                     {reason === 'forgotten_expense'
@@ -420,7 +540,7 @@ export const ReconcileAccountScreen: React.FC = () => {
                 </View>
                 <View style={styles.previewRow}>
                   <Text style={[styles.previewKey, { color: colors.textSecondary }]}>
-                    Saldo {targetAcc?.name}:
+                    {t('balanceOf')} {targetAcc?.name}:
                   </Text>
                   <Text style={[styles.previewVal, { color: colors.text }]}>
                     {formatRupiah(Number(targetAcc?.current_balance || 0))} →{' '}
@@ -436,12 +556,12 @@ export const ReconcileAccountScreen: React.FC = () => {
                       ? `+${formatRupiah(parsedTxAmt)}`
                       : reason === 'forgotten_expense'
                       ? `-${formatRupiah(parsedTxAmt)}`
-                      : 'Tidak terpengaruh'}
+                      : t('notAffected')}
                   </Text>
                 </View>
                 <View style={styles.previewRow}>
                   <Text style={[styles.previewKey, { color: colors.textSecondary }]}>
-                    Total Saldo Kas:
+                    {t('totalCashBalance')}
                   </Text>
                   <Text style={[styles.previewVal, { color: colors.text }]}>
                     {balDelta >= 0 ? '+' : '-'}
@@ -454,13 +574,13 @@ export const ReconcileAccountScreen: React.FC = () => {
 
           <View style={styles.footerRow}>
             <NeoButton
-              title="Batal"
+              title={t('cancel')}
               variant="secondary"
               onPress={() => navigation.goBack()}
               style={{ flex: 1 }}
             />
             <NeoButton
-              title={!hasDiff && reason === 'unknown_adjustment' ? 'Tutup' : 'Simpan'}
+              title={!hasDiff && reason === 'unknown_adjustment' ? t('close') : t('save')}
               variant="primary"
               onPress={handleSubmitReconcile}
               loading={saving}

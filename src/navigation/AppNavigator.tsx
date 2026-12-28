@@ -15,6 +15,7 @@ import {
 } from 'lucide-react-native';
 import { useAppData } from '../context/AppDataContext';
 import { useTheme } from '../context/ThemeContext';
+import { useLanguage } from '../context/LanguageContext';
 import { appFonts, radius } from '../theme/glass';
 import { EdgeGradientFade, GlassBlurView, ProgressiveEdgeBlur } from '../components/ui/NeoUI';
 import { AuthScreen } from '../screens/AuthScreen';
@@ -267,7 +268,9 @@ const FloatingTabBar: React.FC<BottomTabBarProps> = ({ state, descriptors, navig
   );
 };
 
-const MainTabs: React.FC = () => (
+const MainTabs: React.FC = () => {
+  const { t } = useLanguage();
+  return (
   <Tab.Navigator
     tabBar={(props) => <FloatingTabBar {...props} />}
     screenOptions={{
@@ -279,6 +282,7 @@ const MainTabs: React.FC = () => (
       name="Beranda"
       component={DashboardScreen}
       options={{
+        tabBarLabel: t('tabHome'),
         tabBarIcon: ({ color, size }) => (
           <LayoutDashboard size={size - 1} color={color} strokeWidth={2.1} />
         ),
@@ -288,6 +292,7 @@ const MainTabs: React.FC = () => (
       name="Transaksi"
       component={TransactionsScreen}
       options={{
+        tabBarLabel: t('tabTransactions'),
         tabBarIcon: ({ color, size }) => (
           <ReceiptText size={size - 1} color={color} strokeWidth={2.1} />
         ),
@@ -297,6 +302,7 @@ const MainTabs: React.FC = () => (
       name="Rekening"
       component={AccountsScreen}
       options={{
+        tabBarLabel: t('tabAccounts'),
         tabBarIcon: ({ color, size }) => (
           <CreditCard size={size - 1} color={color} strokeWidth={2.1} />
         ),
@@ -306,13 +312,15 @@ const MainTabs: React.FC = () => (
       name="Lainnya"
       component={MoreScreen}
       options={{
+        tabBarLabel: t('tabMore'),
         tabBarIcon: ({ color, size }) => (
           <Menu size={size - 1} color={color} strokeWidth={2.1} />
         ),
       }}
     />
   </Tab.Navigator>
-);
+  );
+};
 
 export const AppNavigator: React.FC = () => {
   const { session, loading } = useAppData();

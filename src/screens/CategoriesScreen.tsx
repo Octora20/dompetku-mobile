@@ -13,6 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Plus, Edit3, Trash2 } from 'lucide-react-native';
 import { useAppData } from '../context/AppDataContext';
 import { useTheme } from '../context/ThemeContext';
+import { useLanguage } from '../context/LanguageContext';
 import { supabase } from '../lib/supabase';
 import { appFonts, radius } from '../theme/glass';
 import { NeoBadge, NeoButton, NeoCard } from '../components/ui/NeoUI';
@@ -23,6 +24,7 @@ export const CategoriesScreen: React.FC = () => {
   const navigation = useNavigation<any>();
   const { session, categories, refresh, refreshing } = useAppData();
   const { theme } = useTheme();
+  const { t } = useLanguage();
   const { colors } = theme;
   const insets = useSafeAreaInsets();
 
@@ -52,8 +54,8 @@ export const CategoriesScreen: React.FC = () => {
   return (
     <ScreenHeaderShell
       blurKey="Categories"
-      title="Kategori Keuangan"
-      subtitle="Kelola kategori pemasukan & pengeluaran"
+      title={t('categoriesTitle')}
+      subtitle={t('categoriesSubtitle')}
     >
       {(contentTopPadding) => (
         <ScrollView
@@ -63,7 +65,7 @@ export const CategoriesScreen: React.FC = () => {
           }
         >
         <NeoButton
-          title="Tambah Kategori Baru"
+          title={t('addCategoryBtn')}
           variant="primary"
           icon={<Plus size={15} color="#FFF" strokeWidth={2.6} />}
           onPress={() => navigation.navigate('ModuleForm', { mode: 'category' })}
@@ -72,7 +74,7 @@ export const CategoriesScreen: React.FC = () => {
         <NeoCard>
           <View style={[styles.sectionHeader, { borderBottomColor: colors.divider }]}>
             <Text style={[styles.sectionTitle, { color: colors.text }]}>
-              KATEGORI PENGELUARAN
+              {t('expenseCategoriesHeading')}
             </Text>
             <NeoBadge
               label={`${expenseCats.length}`}
@@ -128,7 +130,7 @@ export const CategoriesScreen: React.FC = () => {
                     </TouchableOpacity>
                   </View>
                 ) : (
-                  <NeoBadge label="Sistem" bg={colors.surfaceElevated} color={colors.textMuted} />
+                  <NeoBadge label={t('systemBadge')} bg={colors.surfaceElevated} color={colors.textMuted} />
                 )}
               </View>
             ))}
@@ -138,7 +140,7 @@ export const CategoriesScreen: React.FC = () => {
         <NeoCard>
           <View style={[styles.sectionHeader, { borderBottomColor: colors.divider }]}>
             <Text style={[styles.sectionTitle, { color: colors.text }]}>
-              KATEGORI PEMASUKAN
+              {t('incomeCategoriesHeading')}
             </Text>
             <NeoBadge
               label={`${incomeCats.length}`}
@@ -194,7 +196,7 @@ export const CategoriesScreen: React.FC = () => {
                     </TouchableOpacity>
                   </View>
                 ) : (
-                  <NeoBadge label="Sistem" bg={colors.surfaceElevated} color={colors.textMuted} />
+                  <NeoBadge label={t('systemBadge')} bg={colors.surfaceElevated} color={colors.textMuted} />
                 )}
               </View>
             ))}

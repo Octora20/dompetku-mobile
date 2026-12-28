@@ -24,6 +24,7 @@ import {
 } from 'lucide-react-native';
 import { useAppData } from '../context/AppDataContext';
 import { useTheme } from '../context/ThemeContext';
+import { useLanguage } from '../context/LanguageContext';
 import { AccountingEngine } from '../lib/accounting';
 import { Transaction } from '../types/database';
 import {
@@ -59,6 +60,7 @@ export const TransactionsScreen: React.FC = () => {
     refreshing,
   } = useAppData();
   const { theme, getBlurTarget, registerBlurTarget } = useTheme();
+  const { t } = useLanguage();
   const { colors } = theme;
   const insets = useSafeAreaInsets();
   const setBlurRef = useCallback(
@@ -195,7 +197,7 @@ export const TransactionsScreen: React.FC = () => {
             <TextInput
               value={searchTerm}
               onChangeText={setSearchTerm}
-              placeholder="Cari transaksi..."
+              placeholder={t('searchTxPlaceholder')}
               placeholderTextColor={colors.placeholder}
               style={[styles.searchInput, { color: colors.text }]}
             />
@@ -231,7 +233,7 @@ export const TransactionsScreen: React.FC = () => {
                 { color: isFilterOpen || activeFilterCount > 0 ? colors.primary : colors.text },
               ]}
             >
-              Filter
+              {t('filter')}
             </Text>
             {activeFilterCount > 0 ? (
               <View style={[styles.countCircle, { backgroundColor: colors.primary }]}>
@@ -249,25 +251,25 @@ export const TransactionsScreen: React.FC = () => {
         {isFilterOpen ? (
           <View style={[styles.filterBody, { borderTopColor: colors.divider }]}>
             <NeoPickerField
-              label="Jenis Transaksi"
+              label={t('txType')}
               value={typeFilter}
               onSelect={setTypeFilter}
               options={[
-                { value: 'all', label: 'Semua Jenis' },
-                { value: 'income', label: 'Pemasukan (Masuk)' },
-                { value: 'expense', label: 'Pengeluaran (Keluar)' },
-                { value: 'transfer', label: 'Transfer Antar Rekening' },
-                { value: 'adjustment', label: 'Penyesuaian Saldo (Rekonsiliasi)' },
+                { value: 'all', label: t('allTypes') },
+                { value: 'income', label: t('incomeIn') },
+                { value: 'expense', label: t('expenseOut') },
+                { value: 'transfer', label: t('transferBetween') },
+                { value: 'adjustment', label: t('adjustmentType') },
               ]}
             />
 
             <NeoPickerField
-              label="Sumber Rekening"
+              label={t('accountSource')}
               value={accountFilter}
               onSelect={setAccountFilter}
               searchable
               options={[
-                { value: 'all', label: 'Semua Rekening' },
+                { value: 'all', label: t('allAccounts') },
                 ...filteredAccounts.map((a) => ({
                   value: a.id,
                   label: a.name,
@@ -279,7 +281,7 @@ export const TransactionsScreen: React.FC = () => {
             <View style={styles.dateRow}>
               <View style={{ flex: 1 }}>
                 <DatePickerField
-                  label="Dari Tanggal"
+                  label={t('fromDate')}
                   placeholder="dd-mm-yyyy"
                   value={startDate}
                   onChange={(v) => {
@@ -291,7 +293,7 @@ export const TransactionsScreen: React.FC = () => {
               </View>
               <View style={{ flex: 1 }}>
                 <DatePickerField
-                  label="Sampai Tanggal"
+                  label={t('toDate')}
                   placeholder="dd-mm-yyyy"
                   value={endDate}
                   onChange={(v) => {
@@ -307,10 +309,10 @@ export const TransactionsScreen: React.FC = () => {
               <View style={{ flexDirection: 'row', gap: 6 }}>
                 {(
                   [
-                    { key: 'all', label: 'Semua' },
-                    { key: 'today', label: 'Hari Ini' },
-                    { key: 'this_month', label: 'Bulan Ini' },
-                    { key: 'last_month', label: 'Bulan Lalu' },
+                    { key: 'all', label: t('allPreset') },
+                    { key: 'today', label: t('today') },
+                    { key: 'this_month', label: t('thisMonth') },
+                    { key: 'last_month', label: t('lastMonth') },
                   ] as const
                 ).map((p) => {
                   const active = activePreset === p.key;
@@ -345,13 +347,13 @@ export const TransactionsScreen: React.FC = () => {
         {/* Summary Strip */}
         <View style={[styles.summaryStrip, { borderTopColor: colors.divider }]}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <Text style={[styles.summaryMeta, { color: colors.textMuted }]}>Menampilkan</Text>
+            <Text style={[styles.summaryMeta, { color: colors.textMuted }]}>{t('showing')}</Text>
             <View style={[styles.countBadge, { backgroundColor: colors.primarySoft }]}>
               <Text style={[styles.countBadgeText, { color: colors.primary }]}>
                 {filtered.length}
               </Text>
             </View>
-            <Text style={[styles.summaryMeta, { color: colors.textMuted }]}>transaksi</Text>
+            <Text style={[styles.summaryMeta, { color: colors.textMuted }]}>{t('txWord')}</Text>
           </View>
           <View style={{ flexDirection: 'row', gap: 6 }}>
             <NeoBadge
@@ -400,8 +402,8 @@ export const TransactionsScreen: React.FC = () => {
           }
         ListEmptyComponent={
           <NeoCard style={{ padding: 28, alignItems: 'center' }}>
-            <Text style={{ fontSize: 13, fontWeight: '600', color: colors.textMuted }}>
-              Tidak ada transaksi yang sesuai filter.
+            <Text style={{ fontFamily: appFonts.semibold, fontSize: 13, fontWeight: '600', color: colors.textMuted }}>
+              {t('noMatchingTx')}
             </Text>
           </NeoCard>
         }
@@ -455,9 +457,9 @@ export const TransactionsScreen: React.FC = () => {
           const yesterdayStr = `${yesterdayDate.getFullYear()}-${String(yesterdayDate.getMonth() + 1).padStart(2, '0')}-${String(yesterdayDate.getDate()).padStart(2, '0')}`;
           const dateLabel =
             tx.date === todayStr
-              ? 'Hari Ini'
+              ? t('today')
               : tx.date === yesterdayStr
-              ? 'Kemarin'
+              ? t('yesterday')
               : formatDate(tx.date);
 
           const isFirstItem = index === 0;
@@ -515,7 +517,7 @@ export const TransactionsScreen: React.FC = () => {
                     {tx.description}
                   </Text>
                   <Text style={[styles.cleanMeta, { color: colors.textSecondary }]} numberOfLines={1}>
-                    {isAdjustment ? 'Penyesuaian Saldo' : tx.category?.name || 'Umum'}
+                    {isAdjustment ? t('balanceAdjustment') : tx.category?.name || t('general')}
                   </Text>
                   {accountLabel ? (
                     <Text style={[styles.cleanMeta, { color: colors.textMuted }]} numberOfLines={1}>
@@ -564,14 +566,14 @@ export const TransactionsScreen: React.FC = () => {
             >
               <View style={{ flex: 1, paddingRight: 10 }}>
                 <Text style={[styles.headerTitle, { color: colors.text }]} numberOfLines={1}>
-                  Manajemen Transaksi
+                  {t('trxTitle')}
                 </Text>
                 <Text style={[styles.headerSub, { color: colors.textSecondary }]} numberOfLines={1}>
-                  Riwayat mutasi kas masuk & keluar
+                  {t('trxSubtitle')}
                 </Text>
               </View>
               <NeoButton
-                title="Tambah"
+                title={t('add')}
                 variant="primary"
                 compact
                 icon={<Plus size={14} color="#FFF" strokeWidth={2.6} />}
