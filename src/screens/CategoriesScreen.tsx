@@ -10,7 +10,7 @@ import {
 import { AppAlert } from '../context/DialogContext';
 import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Plus, Trash2 } from 'lucide-react-native';
+import { Plus, Edit3, Trash2 } from 'lucide-react-native';
 import { useAppData } from '../context/AppDataContext';
 import { useTheme } from '../context/ThemeContext';
 import { supabase } from '../lib/supabase';
@@ -99,18 +99,34 @@ export const CategoriesScreen: React.FC = () => {
                   <Text style={[styles.catName, { color: colors.text }]}>{c.name}</Text>
                 </View>
                 {!c.is_system ? (
-                  <TouchableOpacity
-                    onPress={() => handleDelete(c.id, c.name)}
-                    style={[
-                      styles.iconBtn,
-                      {
-                        backgroundColor: colors.dangerSoft,
-                        borderColor: colors.danger,
-                      },
-                    ]}
-                  >
-                    <Trash2 size={13} color={colors.dangerText} strokeWidth={2.2} />
-                  </TouchableOpacity>
+                  <View style={{ flexDirection: 'row', gap: 6 }}>
+                    <TouchableOpacity
+                      onPress={() =>
+                        navigation.navigate('ModuleForm', { mode: 'category', category: c })
+                      }
+                      style={[
+                        styles.iconBtn,
+                        {
+                          backgroundColor: colors.navBg,
+                          borderColor: colors.navBorder,
+                        },
+                      ]}
+                    >
+                      <Edit3 size={13} color={colors.text} strokeWidth={2.2} />
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      onPress={() => handleDelete(c.id, c.name)}
+                      style={[
+                        styles.iconBtn,
+                        {
+                          backgroundColor: colors.dangerSoft,
+                          borderColor: colors.danger,
+                        },
+                      ]}
+                    >
+                      <Trash2 size={13} color={colors.dangerText} strokeWidth={2.2} />
+                    </TouchableOpacity>
+                  </View>
                 ) : (
                   <NeoBadge label="Sistem" bg={colors.surfaceElevated} color={colors.textMuted} />
                 )}
@@ -149,18 +165,34 @@ export const CategoriesScreen: React.FC = () => {
                   <Text style={[styles.catName, { color: colors.text }]}>{c.name}</Text>
                 </View>
                 {!c.is_system ? (
-                  <TouchableOpacity
-                    onPress={() => handleDelete(c.id, c.name)}
-                    style={[
-                      styles.iconBtn,
-                      {
-                        backgroundColor: colors.dangerSoft,
-                        borderColor: colors.danger,
-                      },
-                    ]}
-                  >
-                    <Trash2 size={13} color={colors.dangerText} strokeWidth={2.2} />
-                  </TouchableOpacity>
+                  <View style={{ flexDirection: 'row', gap: 6 }}>
+                    <TouchableOpacity
+                      onPress={() =>
+                        navigation.navigate('ModuleForm', { mode: 'category', category: c })
+                      }
+                      style={[
+                        styles.iconBtn,
+                        {
+                          backgroundColor: colors.navBg,
+                          borderColor: colors.navBorder,
+                        },
+                      ]}
+                    >
+                      <Edit3 size={13} color={colors.text} strokeWidth={2.2} />
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      onPress={() => handleDelete(c.id, c.name)}
+                      style={[
+                        styles.iconBtn,
+                        {
+                          backgroundColor: colors.dangerSoft,
+                          borderColor: colors.danger,
+                        },
+                      ]}
+                    >
+                      <Trash2 size={13} color={colors.dangerText} strokeWidth={2.2} />
+                    </TouchableOpacity>
+                  </View>
                 ) : (
                   <NeoBadge label="Sistem" bg={colors.surfaceElevated} color={colors.textMuted} />
                 )}

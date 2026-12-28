@@ -179,7 +179,7 @@ export const TransactionsScreen: React.FC = () => {
   }
 
   const searchToolbar = (
-    <View style={styles.toolbarWrap}>
+    <View style={[styles.toolbarWrap, { paddingHorizontal: 16 }]}>
       <NeoCard style={{ padding: 12 }}>
         <View style={styles.searchRow}>
           <View
@@ -385,7 +385,7 @@ export const TransactionsScreen: React.FC = () => {
           windowSize={7}
           removeClippedSubviews={true}
           contentContainerStyle={{
-            paddingHorizontal: 16,
+            paddingHorizontal: 0,
             paddingTop: topHeaderHeight + 18,
             paddingBottom: 112,
           }}
@@ -460,15 +460,27 @@ export const TransactionsScreen: React.FC = () => {
               ? 'Kemarin'
               : formatDate(tx.date);
 
+          const isFirstItem = index === 0;
+          const isLastItem = index === filtered.length - 1;
+
           return (
-            <View>
+            <View
+              style={[
+                isFirstItem && {
+                  marginTop: 12,
+                  borderTopLeftRadius: radius.lg,
+                  borderTopRightRadius: radius.lg,
+                  overflow: 'hidden',
+                },
+              ]}
+            >
               {showDateHeader ? (
                 <View
                   style={[
                     styles.mybcaDateBar,
                     {
                       backgroundColor: colors.surfaceSubtle,
-                      marginTop: index === 0 ? 12 : 16,
+                      marginTop: 0,
                     },
                   ]}
                 >
@@ -486,6 +498,7 @@ export const TransactionsScreen: React.FC = () => {
                   {
                     backgroundColor: colors.surface,
                     borderBottomColor: colors.divider,
+                    borderBottomWidth: isLastItem ? 0 : StyleSheet.hairlineWidth,
                   },
                 ]}
               >
@@ -706,8 +719,8 @@ const styles = StyleSheet.create({
   mybcaDateBar: {
     paddingHorizontal: 12,
     paddingVertical: 6,
-    borderRadius: 8,
-    marginBottom: 4,
+    borderRadius: 0,
+    marginBottom: 0,
   },
   mybcaDateText: {
     fontFamily: appFonts.bold,

@@ -19,7 +19,7 @@ import {
   formatRupiah,
   getCurrentMonthKey,
 } from '../lib/formatters';
-import { appFonts } from '../theme/glass';
+import { appFonts, radius } from '../theme/glass';
 import { NeoButton, NeoCard } from '../components/ui/NeoUI';
 import { ScreenHeaderShell } from '../components/ScreenHeaderShell';
 
@@ -89,6 +89,7 @@ export const BudgetsScreen: React.FC = () => {
           variant="primary"
           icon={<Plus size={15} color="#FFF" strokeWidth={2.6} />}
           onPress={() => navigation.navigate('ModuleForm', { mode: 'budget' })}
+          style={{ borderRadius: radius.pill }}
         />
 
         {budgets.length === 0 ? (
@@ -143,7 +144,8 @@ export const BudgetsScreen: React.FC = () => {
                     styles.track,
                     {
                       backgroundColor: colors.surfaceSubtle,
-                      borderColor: colors.border,
+                      borderWidth: 0,
+                      height: 6,
                     },
                   ]}
                 >
@@ -163,6 +165,7 @@ export const BudgetsScreen: React.FC = () => {
                     Terpakai:{' '}
                     <Text
                       style={{
+                        fontFamily: appFonts.bold,
                         color: isOver ? colors.dangerText : colors.text,
                         fontWeight: '700',
                       }}
@@ -172,7 +175,7 @@ export const BudgetsScreen: React.FC = () => {
                   </Text>
                   <Text style={[styles.meta, { color: colors.textSecondary }]}>
                     Batas:{' '}
-                    <Text style={{ color: colors.text, fontWeight: '700' }}>
+                    <Text style={{ fontFamily: appFonts.bold, color: colors.text, fontWeight: '700' }}>
                       {formatRupiah(b.amount_limit, isBalanceHidden)}
                     </Text>
                   </Text>
@@ -192,7 +195,14 @@ const styles = StyleSheet.create({
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   title: { fontFamily: appFonts.bold, fontSize: 15, fontWeight: '700' },
   meta: { fontFamily: appFonts.medium, fontSize: 11, fontWeight: '500' },
-  iconBtn: { padding: 7, borderRadius: 10, borderWidth: 1 },
+  iconBtn: {
+    width: 32,
+    height: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 10,
+    borderWidth: 1,
+  },
   track: {
     height: 8,
     borderRadius: 99,

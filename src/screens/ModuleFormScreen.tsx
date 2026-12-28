@@ -2,8 +2,10 @@ import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
+  TextInput,
   ScrollView,
   Pressable,
+  TouchableOpacity,
   KeyboardAvoidingView,
   Platform,
   StyleSheet,
@@ -11,15 +13,16 @@ import {
 import { AppAlert } from '../context/DialogContext';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Check, ChevronRight } from 'lucide-react-native';
 import { useAppData } from '../context/AppDataContext';
 import { useTheme } from '../context/ThemeContext';
 import { supabase } from '../lib/supabase';
-import { Budget } from '../types/database';
+import { Budget, Category } from '../types/database';
 import { formatNumberWithDots, parseRawNumber } from '../lib/formatters';
 import { appFonts, radius } from '../theme/glass';
 import { NeoButton, NeoCard, NeoInput, NeoPickerField } from '../components/ui/NeoUI';
 import { ScreenHeaderShell } from '../components/ScreenHeaderShell';
-import { DatePickerField } from '../components/DatePickerField';
+import { DatePickerField, DatePickerModal, formatDateDDMMYYYY } from '../components/DatePickerField';
 import { AVAILABLE_CATEGORY_ICONS, getCategoryIconComponent } from '../lib/categoryIcons';
 
 export type ModuleFormMode =
@@ -35,6 +38,7 @@ export const ModuleFormScreen: React.FC = () => {
   const route = useRoute<any>();
   const mode: ModuleFormMode = route.params?.mode || 'budget';
   const editingBudget: Budget | undefined = route.params?.budget;
+  const editingCategory: Category | undefined = route.params?.category;
 
   const { session, categories, refresh } = useAppData();
   const { theme } = useTheme();
@@ -50,11 +54,15 @@ export const ModuleFormScreen: React.FC = () => {
   const [budgetLimit, setBudgetLimit] = useState(
     editingBudget ? formatNumberWithDots(editingBudget.amount_limit) : ''
   );
+  const [isBudgetCatOpen, setIsBudgetCatOpen] = useState(false);
+  const [budgetCatQuery, setBudgetCatQuery] = useState('');
 
   // Category
-  const [catName, setCatName] = useState('');
-  const [catType, setCatType] = useState<'expense' | 'income'>('expense');
-  const [catIcon, setCatIcon] = useState('shopping-bag');
+  const [catName, setCatName] = useState(editingCategory?.name || '');
+  const [catType, setCatType] = useState<'expense' | 'income'>(
+    (editingCategory?.type as 'expense' | 'income') || 'expense'
+  );
+  const [catIcon, setCatIcon] = useState(editingCategory?.icon || 'shopping-bag');
 
   // Master Item
   const [itemName, setItemName] = useState('');
@@ -70,6 +78,8 @@ export const ModuleFormScreen: React.FC = () => {
   const [assetValue, setAssetValue] = useState('');
   const [assetDate, setAssetDate] = useState('');
   const [assetNotes, setAssetNotes] = useState('');
+  const [isAssetTypeOpen, setIsAssetTypeOpen] = useState(false);
+  const [isAssetDateOpen, setIsAssetDateOpen] = useState(false);
 
   // Shared Wallet
   const [walletName, setWalletName] = useState('');
@@ -78,7 +88,7 @@ export const ModuleFormScreen: React.FC = () => {
   useEffect(() => {
     const titles: Record<ModuleFormMode, string> = {
       budget: editingBudget ? 'Edit Anggaran' : 'Setel Anggaran',
-      category: 'Tambah Kategori',
+      category: editingCategory ? 'Edit Kategori' : 'Tambah Kategori',
       masterItem: 'Tambah Master Barang',
       asset: 'Tambah Aset Baru',
       sharedCreate: 'Buat Dompet Bersama',
@@ -95,33 +105,39 @@ export const ModuleFormScreen: React.FC = () => {
       return;
     }
     setSaving(true);
-    const now = new Date();
-    if (editingBudget) {
-      const { error } = await supabase
-        .from('budgets')
-        .update({ category_id: budgetCatId, amount_limit: limit })
-        .eq('id', editingBudget.id)
-        .eq('user_id', session.user.id);
-      setSaving(false);
-      if (error) AppAlert.alert('Gagal', error.message);
-      else {
-        navigation.goBack();
-        refresh();
+    try {
+      const now = new Date();
+      if (editingBudget) {
+        const { error } = await supabase
+          .from('budgets')
+          .update({ category_id: budgetCatId, amount_limit: limit })
+          .eq('id', editingBudget.id)
+          .eq('user_id', session.user.id);
+        if (error) {
+          AppAlert.alert('Gagal', error.message);
+        } else {
+          navigation.goBack();
+          refresh();
+        }
+      } else {
+        const { error } = await supabase.from('budgets').insert({
+          user_id: session.user.id,
+          category_id: budgetCatId,
+          amount_limit: limit,
+          month: now.getMonth() + 1,
+          year: now.getFullYear(),
+        });
+        if (error) {
+          AppAlert.alert('Gagal', error.message);
+        } else {
+          navigation.goBack();
+          refresh();
+        }
       }
-    } else {
-      const { error } = await supabase.from('budgets').insert({
-        user_id: session.user.id,
-        category_id: budgetCatId,
-        amount_limit: limit,
-        month: now.getMonth() + 1,
-        year: now.getFullYear(),
-      });
+    } catch (err: any) {
+      AppAlert.alert('Gagal', err?.message || 'Gagal menyimpan anggaran.');
+    } finally {
       setSaving(false);
-      if (error) AppAlert.alert('Gagal', error.message);
-      else {
-        navigation.goBack();
-        refresh();
-      }
     }
   }
 
@@ -131,18 +147,41 @@ export const ModuleFormScreen: React.FC = () => {
       return;
     }
     setSaving(true);
-    const { error } = await supabase.from('categories').insert({
-      user_id: session.user.id,
-      name: catName.trim(),
-      type: catType,
-      icon: catIcon || (catType === 'expense' ? 'shopping-bag' : 'wallet'),
-      color: catType === 'expense' ? '#F43F5E' : '#10B981',
-    });
-    setSaving(false);
-    if (error) AppAlert.alert('Gagal', error.message);
-    else {
-      navigation.goBack();
-      refresh();
+    try {
+      if (editingCategory) {
+        const { error } = await supabase
+          .from('categories')
+          .update({
+            name: catName.trim(),
+            type: catType,
+            icon: catIcon || (catType === 'expense' ? 'shopping-bag' : 'wallet'),
+            color: catType === 'expense' ? '#F43F5E' : '#10B981',
+          })
+          .eq('id', editingCategory.id)
+          .eq('user_id', session.user.id);
+        if (error) AppAlert.alert('Gagal', error.message);
+        else {
+          navigation.goBack();
+          refresh();
+        }
+      } else {
+        const { error } = await supabase.from('categories').insert({
+          user_id: session.user.id,
+          name: catName.trim(),
+          type: catType,
+          icon: catIcon || (catType === 'expense' ? 'shopping-bag' : 'wallet'),
+          color: catType === 'expense' ? '#F43F5E' : '#10B981',
+        });
+        if (error) AppAlert.alert('Gagal', error.message);
+        else {
+          navigation.goBack();
+          refresh();
+        }
+      }
+    } catch (err: any) {
+      AppAlert.alert('Gagal', err?.message || 'Gagal menyimpan kategori.');
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -280,7 +319,9 @@ export const ModuleFormScreen: React.FC = () => {
     mode === 'budget'
       ? 'Setel Anggaran'
       : mode === 'category'
-      ? 'Tambah Kategori'
+      ? editingCategory
+        ? 'Edit Kategori'
+        : 'Tambah Kategori'
       : mode === 'masterItem'
       ? 'Tambah Barang'
       : mode === 'asset'
@@ -303,144 +344,594 @@ export const ModuleFormScreen: React.FC = () => {
           style={styles.container}
         >
           <ScrollView
-            contentContainerStyle={[styles.scrollContent, { paddingTop: contentTopPadding }]}
+            contentContainerStyle={[
+              styles.scrollContent,
+              {
+                flexGrow: 1,
+                paddingTop: contentTopPadding,
+              },
+            ]}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
-        <NeoCard>
+        <NeoCard
+          bg={colors.navBg}
+          style={{ borderColor: colors.navBorder, padding: 0, overflow: 'hidden' }}
+        >
           {mode === 'budget' ? (
             <>
-              <NeoPickerField
-                label="Kategori Pengeluaran"
-                value={budgetCatId}
-                onSelect={setBudgetCatId}
-                searchable
-                options={expenseCats.map((c) => ({
-                  value: c.id,
-                  label: c.name,
-                  icon: getCategoryIconComponent(c.icon, 14, colors.text),
-                }))}
-              />
-              <NeoInput
-                label="Batas Anggaran (Rp)"
-                prefix="Rp"
-                keyboardType="numeric"
-                value={budgetLimit}
-                onChangeText={(v) => setBudgetLimit(formatNumberWithDots(v))}
-              />
-              <View style={styles.footerRow}>
-                <NeoButton title="Batal" variant="secondary" onPress={() => navigation.goBack()} style={{ flex: 1 }} />
-                <NeoButton title="Simpan" variant="yellow" onPress={handleSaveBudget} loading={saving} style={{ flex: 1.3 }} />
+              <TouchableOpacity
+                activeOpacity={0.7}
+                onPress={() => setIsBudgetCatOpen((p) => !p)}
+                style={[
+                  styles.budgetRow,
+                  {
+                    borderBottomColor: colors.divider,
+                    paddingHorizontal: 16,
+                  },
+                ]}
+              >
+                <Text style={[styles.budgetRowLabel, { color: colors.textSecondary }]}>
+                  Kategori
+                </Text>
+                <View style={styles.budgetPickerRight}>
+                  {(() => {
+                    const selCat = expenseCats.find((c) => c.id === budgetCatId);
+                    return (
+                      <>
+                        {selCat ? getCategoryIconComponent(selCat.icon, 14, colors.text) : null}
+                        <Text
+                          numberOfLines={1}
+                          style={[
+                            styles.budgetPickerVal,
+                            { color: selCat ? colors.text : colors.placeholder },
+                          ]}
+                        >
+                          {selCat ? selCat.name : 'Pilih kategori...'}
+                        </Text>
+                      </>
+                    );
+                  })()}
+                  <ChevronRight
+                    size={15}
+                    color={colors.textMuted}
+                    strokeWidth={2.2}
+                    style={{ transform: [{ rotate: isBudgetCatOpen ? '90deg' : '0deg' }] }}
+                  />
+                </View>
+              </TouchableOpacity>
+
+              {isBudgetCatOpen ? (
+                <View
+                  style={{
+                    backgroundColor: colors.surfaceSubtle,
+                    borderBottomWidth: 1,
+                    borderBottomColor: colors.divider,
+                    paddingVertical: 4,
+                  }}
+                >
+                  <TextInput
+                    placeholder="Cari kategori..."
+                    placeholderTextColor={colors.placeholder}
+                    value={budgetCatQuery}
+                    onChangeText={setBudgetCatQuery}
+                    style={{
+                      fontFamily: appFonts.medium,
+                      fontSize: 13,
+                      color: colors.text,
+                      borderBottomColor: colors.divider,
+                      borderBottomWidth: StyleSheet.hairlineWidth,
+                      paddingHorizontal: 18,
+                      paddingVertical: 10,
+                    }}
+                  />
+                  {expenseCats
+                    .filter((c) => c.name.toLowerCase().includes(budgetCatQuery.trim().toLowerCase()))
+                    .map((c) => {
+                      const active = c.id === budgetCatId;
+                      return (
+                        <TouchableOpacity
+                          key={c.id}
+                          onPress={() => {
+                            setBudgetCatId(c.id);
+                            setIsBudgetCatOpen(false);
+                            setBudgetCatQuery('');
+                          }}
+                          style={{
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            paddingHorizontal: 18,
+                            paddingVertical: 10,
+                            backgroundColor: active ? colors.primarySoft : 'transparent',
+                          }}
+                        >
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                            {getCategoryIconComponent(c.icon, 14, colors.text)}
+                            <Text
+                              style={{
+                                fontFamily: appFonts.medium,
+                                fontSize: 13,
+                                fontWeight: '500',
+                                color: colors.text,
+                              }}
+                            >
+                              {c.name}
+                            </Text>
+                          </View>
+                          {active ? <Check size={14} color={colors.primary} strokeWidth={2.6} /> : null}
+                        </TouchableOpacity>
+                      );
+                    })}
+                </View>
+              ) : null}
+
+              <View
+                style={[
+                  styles.budgetRow,
+                  {
+                    borderBottomWidth: 0,
+                    paddingHorizontal: 16,
+                  },
+                ]}
+              >
+                <Text style={[styles.budgetRowLabel, { color: colors.textSecondary }]}>
+                  Batas Anggaran
+                </Text>
+                <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 4 }}>
+                  <Text style={{ fontFamily: appFonts.semibold, fontSize: 13, color: colors.textMuted }}>Rp</Text>
+                  <TextInput
+                    keyboardType="numeric"
+                    placeholder="0"
+                    placeholderTextColor={colors.placeholder}
+                    value={budgetLimit}
+                    onChangeText={(v) => setBudgetLimit(formatNumberWithDots(v))}
+                    style={{
+                      fontFamily: appFonts.semibold,
+                      fontSize: 13.5,
+                      fontWeight: '600',
+                      color: colors.text,
+                      textAlign: 'right',
+                      minWidth: 80,
+                      paddingVertical: 8,
+                    }}
+                  />
+                </View>
               </View>
             </>
           ) : null}
 
           {mode === 'category' ? (
             <>
-              <NeoInput label="Nama Kategori" placeholder="Contoh: Jajan / Bonus" value={catName} onChangeText={setCatName} />
-              <NeoPickerField
-                label="Tipe"
-                value={catType}
-                onSelect={(v) => setCatType(v as 'expense' | 'income')}
-                options={[
-                  { value: 'expense', label: 'Pengeluaran' },
-                  { value: 'income', label: 'Pemasukan' },
-                ]}
-              />
-              <Text style={[styles.iconSectionLabel, { color: colors.textSecondary }]}>
-                IKON KATEGORI
-              </Text>
-              <View style={styles.iconGrid}>
-                {AVAILABLE_CATEGORY_ICONS.map((item) => {
-                  const IconComp = item.icon;
-                  const active = catIcon === item.key;
-                  return (
-                    <Pressable
-                      key={item.key}
-                      unstable_pressDelay={0}
-                      onPress={() => setCatIcon(item.key)}
-                      style={[
-                        styles.iconChoice,
-                        {
-                          backgroundColor: active ? colors.primarySoft : colors.surfaceSubtle,
-                          borderColor: active ? colors.primary : colors.border,
-                        },
-                      ]}
-                    >
-                      <IconComp
-                        size={16}
-                        color={active ? colors.primary : colors.text}
-                        strokeWidth={2.2}
-                      />
-                    </Pressable>
-                  );
-                })}
+              <View style={[styles.budgetRow, { borderBottomColor: colors.divider, paddingHorizontal: 16 }]}>
+                <Text style={[styles.budgetRowLabel, { color: colors.textSecondary }]}>Nama Kategori</Text>
+                <TextInput
+                  placeholder="Contoh: Jajan / Bonus"
+                  placeholderTextColor={colors.placeholder}
+                  value={catName}
+                  onChangeText={setCatName}
+                  style={{
+                    flex: 1,
+                    fontFamily: appFonts.medium,
+                    fontSize: 13,
+                    fontWeight: '500',
+                    color: colors.text,
+                    textAlign: 'right',
+                    paddingVertical: 8,
+                  }}
+                />
               </View>
-              <View style={styles.footerRow}>
-                <NeoButton title="Batal" variant="secondary" onPress={() => navigation.goBack()} style={{ flex: 1 }} />
-                <NeoButton title="Simpan" variant="yellow" onPress={handleSaveCategory} loading={saving} style={{ flex: 1.3 }} />
+              <View style={[styles.budgetRow, { borderBottomColor: colors.divider, paddingHorizontal: 16 }]}>
+                <Text style={[styles.budgetRowLabel, { color: colors.textSecondary }]}>Tipe</Text>
+                <View style={{ flexDirection: 'row', gap: 6 }}>
+                  {(['expense', 'income'] as const).map((t) => {
+                    const active = catType === t;
+                    return (
+                      <TouchableOpacity
+                        key={t}
+                        activeOpacity={0.75}
+                        onPress={() => setCatType(t)}
+                        style={{
+                          paddingHorizontal: 12,
+                          paddingVertical: 6,
+                          borderRadius: radius.pill,
+                          borderWidth: 1,
+                          backgroundColor: active
+                            ? t === 'expense'
+                              ? colors.expenseSoft
+                              : colors.incomeSoft
+                            : colors.surfaceSubtle,
+                          borderColor: active
+                            ? t === 'expense'
+                              ? colors.expenseText
+                              : colors.incomeText
+                            : colors.border,
+                        }}
+                      >
+                        <Text
+                          style={{
+                            fontFamily: active ? appFonts.bold : appFonts.medium,
+                            fontSize: 11.5,
+                            color: active
+                              ? t === 'expense'
+                                ? colors.expenseText
+                                : colors.incomeText
+                              : colors.textSecondary,
+                          }}
+                        >
+                          {t === 'expense' ? 'Pengeluaran' : 'Pemasukan'}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              </View>
+              <View style={{ padding: 16 }}>
+                <Text style={[styles.iconSectionLabel, { color: colors.textSecondary, marginTop: 0 }]}>
+                  IKON KATEGORI
+                </Text>
+                <View style={styles.iconGrid}>
+                  {AVAILABLE_CATEGORY_ICONS.map((item) => {
+                    const IconComp = item.icon;
+                    const active = catIcon === item.key;
+                    return (
+                      <Pressable
+                        key={item.key}
+                        unstable_pressDelay={0}
+                        onPress={() => setCatIcon(item.key)}
+                        style={[
+                          styles.iconChoice,
+                          {
+                            backgroundColor: active ? colors.primarySoft : colors.surfaceSubtle,
+                            borderColor: active ? colors.primary : colors.border,
+                          },
+                        ]}
+                      >
+                        <IconComp
+                          size={16}
+                          color={active ? colors.primary : colors.text}
+                          strokeWidth={2.2}
+                        />
+                      </Pressable>
+                    );
+                  })}
+                </View>
               </View>
             </>
           ) : null}
 
           {mode === 'masterItem' ? (
             <>
-              <NeoInput label="Nama Barang" placeholder="Contoh: Cincin Emas / Sofa" value={itemName} onChangeText={setItemName} />
-              <NeoInput label="Kategori Keperluan" placeholder="Contoh: SESERAHAN / RUMAH" value={itemCategory} onChangeText={setItemCategory} />
-              <NeoInput label="Estimasi Harga (Rp)" prefix="Rp" keyboardType="numeric" value={itemPrice} onChangeText={(v) => setItemPrice(formatNumberWithDots(v))} />
-              <NeoInput label="Catatan (Opsional)" value={itemNotes} onChangeText={setItemNotes} />
-              <View style={styles.footerRow}>
-                <NeoButton title="Batal" variant="secondary" onPress={() => navigation.goBack()} style={{ flex: 1 }} />
-                <NeoButton title="Simpan" variant="yellow" onPress={handleSaveMasterItem} loading={saving} style={{ flex: 1.3 }} />
+              <View style={[styles.budgetRow, { borderBottomColor: colors.divider, paddingHorizontal: 16 }]}>
+                <Text style={[styles.budgetRowLabel, { color: colors.textSecondary }]}>Nama Barang</Text>
+                <TextInput
+                  placeholder="Contoh: Cincin Emas / Sofa"
+                  placeholderTextColor={colors.placeholder}
+                  value={itemName}
+                  onChangeText={setItemName}
+                  style={{
+                    flex: 1,
+                    fontFamily: appFonts.medium,
+                    fontSize: 13,
+                    fontWeight: '500',
+                    color: colors.text,
+                    textAlign: 'right',
+                    paddingVertical: 8,
+                  }}
+                />
+              </View>
+              <View style={[styles.budgetRow, { borderBottomColor: colors.divider, paddingHorizontal: 16 }]}>
+                <Text style={[styles.budgetRowLabel, { color: colors.textSecondary }]}>Kategori</Text>
+                <TextInput
+                  placeholder="SESERAHAN / RUMAH"
+                  placeholderTextColor={colors.placeholder}
+                  value={itemCategory}
+                  onChangeText={setItemCategory}
+                  style={{
+                    flex: 1,
+                    fontFamily: appFonts.medium,
+                    fontSize: 13,
+                    fontWeight: '500',
+                    color: colors.text,
+                    textAlign: 'right',
+                    paddingVertical: 8,
+                  }}
+                />
+              </View>
+              <View style={[styles.budgetRow, { borderBottomColor: colors.divider, paddingHorizontal: 16 }]}>
+                <Text style={[styles.budgetRowLabel, { color: colors.textSecondary }]}>Estimasi Harga</Text>
+                <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 4 }}>
+                  <Text style={{ fontFamily: appFonts.semibold, fontSize: 13, color: colors.textMuted }}>Rp</Text>
+                  <TextInput
+                    keyboardType="numeric"
+                    placeholder="0"
+                    placeholderTextColor={colors.placeholder}
+                    value={itemPrice}
+                    onChangeText={(v) => setItemPrice(formatNumberWithDots(v))}
+                    style={{
+                      fontFamily: appFonts.semibold,
+                      fontSize: 13.5,
+                      fontWeight: '600',
+                      color: colors.text,
+                      textAlign: 'right',
+                      minWidth: 80,
+                      paddingVertical: 8,
+                    }}
+                  />
+                </View>
+              </View>
+              <View style={[styles.budgetRow, { borderBottomWidth: 0, paddingHorizontal: 16 }]}>
+                <Text style={[styles.budgetRowLabel, { color: colors.textSecondary }]}>Catatan / Link</Text>
+                <TextInput
+                  placeholder="Opsional"
+                  placeholderTextColor={colors.placeholder}
+                  value={itemNotes}
+                  onChangeText={setItemNotes}
+                  style={{
+                    flex: 1,
+                    fontFamily: appFonts.medium,
+                    fontSize: 13,
+                    fontWeight: '500',
+                    color: colors.text,
+                    textAlign: 'right',
+                    paddingVertical: 8,
+                  }}
+                />
               </View>
             </>
           ) : null}
 
           {mode === 'asset' ? (
             <>
-              <NeoInput label="Nama Aset" placeholder="Contoh: Emas Antam 10g / Motor" value={assetName} onChangeText={setAssetName} />
-              <NeoPickerField
-                label="Jenis Aset"
-                value={assetType}
-                onSelect={(v) => setAssetType(v as any)}
-                options={[
-                  { value: 'gold', label: 'Emas / Logam Mulia' },
-                  { value: 'vehicle', label: 'Kendaraan' },
-                  { value: 'property', label: 'Properti / Tanah' },
-                  { value: 'investment', label: 'Investasi' },
-                  { value: 'other', label: 'Lainnya' },
-                ]}
+              <View style={[styles.budgetRow, { borderBottomColor: colors.divider, paddingHorizontal: 16 }]}>
+                <Text style={[styles.budgetRowLabel, { color: colors.textSecondary }]}>Nama Aset</Text>
+                <TextInput
+                  placeholder="Contoh: Emas Antam / Motor"
+                  placeholderTextColor={colors.placeholder}
+                  value={assetName}
+                  onChangeText={setAssetName}
+                  style={{
+                    flex: 1,
+                    fontFamily: appFonts.medium,
+                    fontSize: 13,
+                    fontWeight: '500',
+                    color: colors.text,
+                    textAlign: 'right',
+                    paddingVertical: 8,
+                  }}
+                />
+              </View>
+
+              <TouchableOpacity
+                activeOpacity={0.7}
+                onPress={() => setIsAssetTypeOpen((p) => !p)}
+                style={[styles.budgetRow, { borderBottomColor: colors.divider, paddingHorizontal: 16 }]}
+              >
+                <Text style={[styles.budgetRowLabel, { color: colors.textSecondary }]}>Jenis Aset</Text>
+                <View style={styles.budgetPickerRight}>
+                  <Text numberOfLines={1} style={[styles.budgetPickerVal, { color: colors.text }]}>
+                    {assetType === 'gold'
+                      ? 'Emas / Logam Mulia'
+                      : assetType === 'vehicle'
+                      ? 'Kendaraan'
+                      : assetType === 'property'
+                      ? 'Properti / Tanah'
+                      : assetType === 'investment'
+                      ? 'Investasi'
+                      : 'Lainnya'}
+                  </Text>
+                  <ChevronRight
+                    size={15}
+                    color={colors.textMuted}
+                    strokeWidth={2.2}
+                    style={{ transform: [{ rotate: isAssetTypeOpen ? '90deg' : '0deg' }] }}
+                  />
+                </View>
+              </TouchableOpacity>
+
+              {isAssetTypeOpen ? (
+                <View
+                  style={{
+                    backgroundColor: colors.surfaceSubtle,
+                    borderBottomWidth: 1,
+                    borderBottomColor: colors.divider,
+                    paddingVertical: 4,
+                  }}
+                >
+                  {(
+                    [
+                      { value: 'gold', label: 'Emas / Logam Mulia' },
+                      { value: 'vehicle', label: 'Kendaraan' },
+                      { value: 'property', label: 'Properti / Tanah' },
+                      { value: 'investment', label: 'Investasi' },
+                      { value: 'other', label: 'Lainnya' },
+                    ] as const
+                  ).map((opt) => {
+                    const active = assetType === opt.value;
+                    return (
+                      <TouchableOpacity
+                        key={opt.value}
+                        onPress={() => {
+                          setAssetType(opt.value);
+                          setIsAssetTypeOpen(false);
+                        }}
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          paddingHorizontal: 18,
+                          paddingVertical: 10,
+                          backgroundColor: active ? colors.primarySoft : 'transparent',
+                        }}
+                      >
+                        <Text
+                          style={{
+                            fontFamily: appFonts.medium,
+                            fontSize: 13,
+                            fontWeight: '500',
+                            color: colors.text,
+                          }}
+                        >
+                          {opt.label}
+                        </Text>
+                        {active ? <Check size={14} color={colors.primary} strokeWidth={2.6} /> : null}
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              ) : null}
+
+              <View style={[styles.budgetRow, { borderBottomColor: colors.divider, paddingHorizontal: 16 }]}>
+                <Text style={[styles.budgetRowLabel, { color: colors.textSecondary }]}>Nilai Taksiran</Text>
+                <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 4 }}>
+                  <Text style={{ fontFamily: appFonts.semibold, fontSize: 13, color: colors.textMuted }}>Rp</Text>
+                  <TextInput
+                    keyboardType="numeric"
+                    placeholder="0"
+                    placeholderTextColor={colors.placeholder}
+                    value={assetValue}
+                    onChangeText={(v) => setAssetValue(formatNumberWithDots(v))}
+                    style={{
+                      fontFamily: appFonts.semibold,
+                      fontSize: 13.5,
+                      fontWeight: '600',
+                      color: colors.text,
+                      textAlign: 'right',
+                      minWidth: 80,
+                      paddingVertical: 8,
+                    }}
+                  />
+                </View>
+              </View>
+
+              <TouchableOpacity
+                activeOpacity={0.7}
+                onPress={() => setIsAssetDateOpen(true)}
+                style={[styles.budgetRow, { borderBottomColor: colors.divider, paddingHorizontal: 16 }]}
+              >
+                <Text style={[styles.budgetRowLabel, { color: colors.textSecondary }]}>Tanggal Perolehan</Text>
+                <View style={styles.budgetPickerRight}>
+                  <Text
+                    style={[
+                      styles.budgetPickerVal,
+                      { color: assetDate ? colors.text : colors.placeholder },
+                    ]}
+                  >
+                    {assetDate ? formatDateDDMMYYYY(assetDate) : 'Pilih tanggal'}
+                  </Text>
+                  <ChevronRight size={15} color={colors.textMuted} strokeWidth={2.2} />
+                </View>
+              </TouchableOpacity>
+              <DatePickerModal
+                visible={isAssetDateOpen}
+                value={assetDate || new Date().toISOString().slice(0, 10)}
+                onSelect={(v) => {
+                  setAssetDate(v);
+                  setIsAssetDateOpen(false);
+                }}
+                onClose={() => setIsAssetDateOpen(false)}
+                title="Pilih Tanggal Perolehan"
               />
-              <NeoInput label="Nilai Taksiran (Rp)" prefix="Rp" keyboardType="numeric" value={assetValue} onChangeText={(v) => setAssetValue(formatNumberWithDots(v))} />
-              <DatePickerField label="Tanggal Perolehan" value={assetDate} onChange={setAssetDate} />
-              <NeoInput label="Catatan (Opsional)" value={assetNotes} onChangeText={setAssetNotes} />
-              <View style={styles.footerRow}>
-                <NeoButton title="Batal" variant="secondary" onPress={() => navigation.goBack()} style={{ flex: 1 }} />
-                <NeoButton title="Simpan" variant="yellow" onPress={handleSaveAsset} loading={saving} style={{ flex: 1.3 }} />
+
+              <View style={[styles.budgetRow, { borderBottomWidth: 0, paddingHorizontal: 16 }]}>
+                <Text style={[styles.budgetRowLabel, { color: colors.textSecondary }]}>Catatan</Text>
+                <TextInput
+                  placeholder="Opsional"
+                  placeholderTextColor={colors.placeholder}
+                  value={assetNotes}
+                  onChangeText={setAssetNotes}
+                  style={{
+                    flex: 1,
+                    fontFamily: appFonts.medium,
+                    fontSize: 13,
+                    fontWeight: '500',
+                    color: colors.text,
+                    textAlign: 'right',
+                    paddingVertical: 8,
+                  }}
+                />
               </View>
             </>
           ) : null}
 
           {mode === 'sharedCreate' ? (
-            <>
-              <NeoInput label="Nama Dompet" placeholder="Contoh: Kas Keluarga / Patungan" value={walletName} onChangeText={setWalletName} />
-              <View style={styles.footerRow}>
-                <NeoButton title="Batal" variant="secondary" onPress={() => navigation.goBack()} style={{ flex: 1 }} />
-                <NeoButton title="Buat" variant="yellow" onPress={handleCreateWallet} loading={saving} style={{ flex: 1.3 }} />
-              </View>
-            </>
+            <View style={[styles.budgetRow, { borderBottomWidth: 0, paddingHorizontal: 16 }]}>
+              <Text style={[styles.budgetRowLabel, { color: colors.textSecondary }]}>Nama Dompet</Text>
+              <TextInput
+                placeholder="Kas Keluarga / Patungan"
+                placeholderTextColor={colors.placeholder}
+                value={walletName}
+                onChangeText={setWalletName}
+                style={{
+                  flex: 1,
+                  fontFamily: appFonts.medium,
+                  fontSize: 13,
+                  fontWeight: '500',
+                  color: colors.text,
+                  textAlign: 'right',
+                  paddingVertical: 8,
+                }}
+              />
+            </View>
           ) : null}
 
           {mode === 'sharedJoin' ? (
-            <>
-              <NeoInput label="Kode Undangan" placeholder="Contoh: DPKU-123456" autoCapitalize="characters" value={inviteCode} onChangeText={setInviteCode} />
-              <View style={styles.footerRow}>
-                <NeoButton title="Batal" variant="secondary" onPress={() => navigation.goBack()} style={{ flex: 1 }} />
-                <NeoButton title="Gabung" variant="yellow" onPress={handleJoinWallet} loading={saving} style={{ flex: 1.3 }} />
-              </View>
-            </>
+            <View style={[styles.budgetRow, { borderBottomWidth: 0, paddingHorizontal: 16 }]}>
+              <Text style={[styles.budgetRowLabel, { color: colors.textSecondary }]}>Kode Undangan</Text>
+              <TextInput
+                placeholder="DPKU-123456"
+                placeholderTextColor={colors.placeholder}
+                autoCapitalize="characters"
+                value={inviteCode}
+                onChangeText={setInviteCode}
+                style={{
+                  flex: 1,
+                  fontFamily: appFonts.semibold,
+                  fontSize: 13,
+                  fontWeight: '600',
+                  color: colors.text,
+                  textAlign: 'right',
+                  paddingVertical: 8,
+                }}
+              />
+            </View>
           ) : null}
         </NeoCard>
+
+        <View style={{ flex: 1 }} />
+        <View style={[styles.footerRow, { marginTop: 18, paddingBottom: Math.max(insets.bottom, 12) }]}>
+          <NeoButton
+            title="Batal"
+            variant="secondary"
+            onPress={() => navigation.goBack()}
+            style={{ flex: 1, borderRadius: radius.pill }}
+          />
+          <NeoButton
+            title={
+              mode === 'sharedCreate'
+                ? 'Buat Dompet'
+                : mode === 'sharedJoin'
+                ? 'Gabung'
+                : 'Simpan'
+            }
+            variant="primary"
+            onPress={
+              mode === 'budget'
+                ? handleSaveBudget
+                : mode === 'category'
+                ? handleSaveCategory
+                : mode === 'masterItem'
+                ? handleSaveMasterItem
+                : mode === 'asset'
+                ? handleSaveAsset
+                : mode === 'sharedCreate'
+                ? handleCreateWallet
+                : handleJoinWallet
+            }
+            loading={saving}
+            style={{ flex: 1.5, borderRadius: radius.pill }}
+          />
+        </View>
       </ScrollView>
     </KeyboardAvoidingView>
       )}
@@ -451,7 +942,35 @@ export const ModuleFormScreen: React.FC = () => {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   scrollContent: { padding: 16, paddingBottom: 36 },
-  footerRow: { flexDirection: 'row', gap: 10, marginTop: 6 },
+  footerRow: { flexDirection: 'row', gap: 10, marginTop: 10 },
+  budgetRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    minHeight: 50,
+    borderBottomWidth: 1,
+    gap: 12,
+  },
+  budgetRowLabel: {
+    fontFamily: appFonts.semibold,
+    fontSize: 13,
+    fontWeight: '600',
+    minWidth: 92,
+  },
+  budgetPickerRight: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: 6,
+  },
+  budgetPickerVal: {
+    fontFamily: appFonts.medium,
+    fontSize: 13,
+    fontWeight: '500',
+    textAlign: 'right',
+    flexShrink: 1,
+  },
   iconSectionLabel: {
     fontFamily: appFonts.bold,
     fontSize: 10,

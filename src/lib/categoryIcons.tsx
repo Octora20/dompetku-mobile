@@ -29,6 +29,9 @@ import {
   Music,
   ShoppingBasket,
   Wallet,
+  Heart,
+  Scissors,
+  CircleParking,
 } from 'lucide-react-native';
 
 export const AVAILABLE_CATEGORY_ICONS = [
@@ -54,6 +57,9 @@ export const AVAILABLE_CATEGORY_ICONS = [
   { key: 'shirt', label: 'Pakaian / Fashion', icon: Shirt },
   { key: 'baby', label: 'Keluarga / Anak', icon: Baby },
   { key: 'gift', label: 'Hadiah / Kado', icon: Gift },
+  { key: 'heart', label: 'Date / Kencan', icon: Heart },
+  { key: 'scissors', label: 'Potong Rambut', icon: Scissors },
+  { key: 'parking', label: 'Parkir', icon: CircleParking },
   { key: 'briefcase', label: 'Gaji / Pekerjaan', icon: Briefcase },
   { key: 'trending-up', label: 'Freelance & Usaha', icon: TrendingUp },
   { key: 'coins', label: 'Investasi / Passive', icon: Coins },

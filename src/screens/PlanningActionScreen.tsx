@@ -97,6 +97,7 @@ export const PlanningActionScreen: React.FC = () => {
   );
   const [isDebtAccOpen, setIsDebtAccOpen] = useState(false);
   const [isDebtDateOpen, setIsDebtDateOpen] = useState(false);
+  const [isOblDateOpen, setIsOblDateOpen] = useState(false);
   const [isPayAccOpen, setIsPayAccOpen] = useState(false);
   const [isPayDateOpen, setIsPayDateOpen] = useState(false);
   const [histFilter, setHistFilter] = useState<'all' | 'payment' | 'addDebt'>('all');
@@ -114,6 +115,8 @@ export const PlanningActionScreen: React.FC = () => {
   // Goal Deposit / Withdraw
   const [goalMutAmt, setGoalMutAmt] = useState('');
   const [goalMutAccId, setGoalMutAccId] = useState(filteredAccounts[0]?.id || '');
+  const [isGoalAccOpen, setIsGoalAccOpen] = useState(false);
+  const [goalAccQuery, setGoalAccQuery] = useState('');
 
   useEffect(() => {
     const titles: Record<PlanningActionMode, string> = {
@@ -770,14 +773,38 @@ export const PlanningActionScreen: React.FC = () => {
                       />
                     </View>
                   </View>
-                  <View style={[styles.groupRow, { borderBottomColor: colors.divider }]}>
+                  <TouchableOpacity
+                    activeOpacity={0.7}
+                    onPress={() => setIsOblDateOpen(true)}
+                    style={[styles.groupRow, { borderBottomColor: colors.divider }]}
+                  >
                     <Text style={[styles.rowLabel, { color: colors.textSecondary }]}>
                       Jatuh Tempo
                     </Text>
-                    <View style={{ flex: 1, alignItems: 'flex-end' }}>
-                      <DatePickerField label="" value={oblDueDate} onChange={setOblDueDate} />
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      <Text
+                        style={{
+                          fontFamily: appFonts.semibold,
+                          fontSize: 13.5,
+                          fontWeight: '600',
+                          color: oblDueDate ? colors.text : colors.placeholder,
+                        }}
+                      >
+                        {oblDueDate ? formatDateDDMMYYYY(oblDueDate) : 'Pilih tanggal'}
+                      </Text>
+                      <ChevronRight size={15} color={colors.textMuted} />
                     </View>
-                  </View>
+                  </TouchableOpacity>
+                  <DatePickerModal
+                    visible={isOblDateOpen}
+                    value={oblDueDate || getTodayDateStr()}
+                    onSelect={(v) => {
+                      setOblDueDate(v);
+                      setIsOblDateOpen(false);
+                    }}
+                    onClose={() => setIsOblDateOpen(false)}
+                    title="Pilih Jatuh Tempo"
+                  />
                   <View style={[styles.groupRow, styles.groupRowLast]}>
                     <Text style={[styles.rowLabel, { color: colors.textSecondary }]}>
                       Pihak Terkait
@@ -1199,18 +1226,122 @@ export const PlanningActionScreen: React.FC = () => {
                   bg={colors.navBg}
                   style={[styles.groupCard, { borderColor: colors.navBorder }]}
                 >
-                  <View style={{ paddingHorizontal: 14, paddingTop: 10 }}>
-                    <NeoPickerField
-                      label={mode === 'goalDeposit' ? 'Ambil dari Rekening' : 'Masukkan ke Rekening'}
-                      value={goalMutAccId}
-                      onSelect={setGoalMutAccId}
-                      options={filteredAccounts.map((a) => ({
-                        value: a.id,
-                        label: a.name,
-                        subtitle: formatRupiah(a.current_balance, isBalanceHidden),
-                      }))}
-                    />
-                    <Text style={{ fontSize: 11, fontWeight: '500', color: colors.textMuted, marginBottom: 12 }}>
+                  <TouchableOpacity
+                    activeOpacity={0.7}
+                    onPress={() => setIsGoalAccOpen((p) => !p)}
+                    style={[styles.groupRow, { borderBottomColor: colors.divider }]}
+                  >
+                    <Text style={[styles.rowLabel, { color: colors.textSecondary }]}>
+                      {mode === 'goalDeposit' ? 'Dari Rekening' : 'Ke Rekening'}
+                    </Text>
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 6,
+                        flex: 1,
+                        justifyContent: 'flex-end',
+                      }}
+                    >
+                      <Text
+                        style={{
+                          fontFamily: appFonts.medium,
+                          fontSize: 13,
+                          fontWeight: '500',
+                          color: goalMutAccId ? colors.text : colors.placeholder,
+                          textAlign: 'right',
+                          flexShrink: 1,
+                        }}
+                        numberOfLines={1}
+                      >
+                        {(() => {
+                          const sel = filteredAccounts.find((a) => a.id === goalMutAccId);
+                          return sel
+                            ? `${sel.name} (${formatRupiah(Number(sel.current_balance || 0), isBalanceHidden)})`
+                            : 'Pilih rekening...';
+                        })()}
+                      </Text>
+                      <ChevronRight
+                        size={15}
+                        color={colors.textMuted}
+                        strokeWidth={2.2}
+                        style={{ transform: [{ rotate: isGoalAccOpen ? '90deg' : '0deg' }] }}
+                      />
+                    </View>
+                  </TouchableOpacity>
+
+                  {isGoalAccOpen ? (
+                    <View
+                      style={{
+                        backgroundColor: colors.surfaceSubtle,
+                        borderBottomWidth: 1,
+                        borderBottomColor: colors.divider,
+                        paddingVertical: 4,
+                      }}
+                    >
+                      <TextInput
+                        placeholder="Cari rekening..."
+                        placeholderTextColor={colors.placeholder}
+                        value={goalAccQuery}
+                        onChangeText={setGoalAccQuery}
+                        style={{
+                          fontFamily: appFonts.medium,
+                          fontSize: 13,
+                          color: colors.text,
+                          borderBottomColor: colors.divider,
+                          borderBottomWidth: StyleSheet.hairlineWidth,
+                          paddingHorizontal: 18,
+                          paddingVertical: 10,
+                        }}
+                      />
+                      {filteredAccounts
+                        .filter((a) => a.name.toLowerCase().includes(goalAccQuery.trim().toLowerCase()))
+                        .map((a) => {
+                          const active = goalMutAccId === a.id;
+                          return (
+                            <TouchableOpacity
+                              key={a.id}
+                              onPress={() => {
+                                setGoalMutAccId(a.id);
+                                setIsGoalAccOpen(false);
+                                setGoalAccQuery('');
+                              }}
+                              style={{
+                                flexDirection: 'row',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                paddingHorizontal: 18,
+                                paddingVertical: 10,
+                                backgroundColor: active ? colors.primarySoft : 'transparent',
+                              }}
+                            >
+                              <Text
+                                style={{
+                                  fontFamily: appFonts.medium,
+                                  fontSize: 13,
+                                  fontWeight: '500',
+                                  color: colors.text,
+                                }}
+                                numberOfLines={1}
+                              >
+                                {a.name} ({formatRupiah(Number(a.current_balance || 0), isBalanceHidden)})
+                              </Text>
+                              {active ? <Check size={14} color={colors.primary} strokeWidth={2.6} /> : null}
+                            </TouchableOpacity>
+                          );
+                        })}
+                    </View>
+                  ) : null}
+
+                  <View style={{ paddingHorizontal: 16, paddingVertical: 12 }}>
+                    <Text
+                      style={{
+                        fontFamily: appFonts.medium,
+                        fontSize: 11,
+                        fontWeight: '500',
+                        color: colors.textMuted,
+                      }}
+                    >
                       Mutasi tabungan dicatat sebagai Transfer agar tidak memengaruhi Total Pengeluaran/Pemasukan.
                     </Text>
                   </View>

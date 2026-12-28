@@ -224,13 +224,13 @@ export const PlanningScreen: React.FC = () => {
 
                     <View style={{ marginTop: 12 }}>
                       <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>
-                        <Text style={{ fontSize: 11, fontWeight: '500', color: colors.textSecondary }}>
+                        <Text style={{ fontFamily: appFonts.medium, fontSize: 11, fontWeight: '500', color: colors.textSecondary }}>
                           Terbayar:{' '}
-                          <Text style={{ color: colors.text, fontWeight: '700' }}>
+                          <Text style={{ fontFamily: appFonts.bold, color: colors.text, fontWeight: '700' }}>
                             {formatRupiah(paid, isBalanceHidden)}
                           </Text>
                         </Text>
-                        <Text style={{ fontSize: 11, fontWeight: '700', color: colors.text }}>
+                        <Text style={{ fontFamily: appFonts.bold, fontSize: 11, fontWeight: '700', color: colors.text }}>
                           {pct}%
                         </Text>
                       </View>
@@ -258,14 +258,23 @@ export const PlanningScreen: React.FC = () => {
 
                     <View style={[styles.oblFooter, { borderTopColor: colors.divider }]}>
                       <View>
-                        <Text style={{ fontSize: 10, fontWeight: '700', color: colors.textMuted }}>
+                        <Text style={[styles.miniKicker, { color: colors.textMuted }]}>
                           SISA TAGIHAN
                         </Text>
-                        <Text style={{ fontSize: 16, fontWeight: '800', color: colors.text, marginTop: 2 }}>
+                        <Text
+                          style={{
+                            fontFamily: appFonts.extrabold,
+                            fontSize: 16,
+                            fontWeight: '800',
+                            color: colors.text,
+                            marginTop: 2,
+                            letterSpacing: -0.2,
+                          }}
+                        >
                           {formatRupiah(rem, isBalanceHidden)}
                         </Text>
                       </View>
-                      <View style={{ flexDirection: 'row', gap: 6 }}>
+                      <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
                         <TouchableOpacity
                           onPress={() =>
                             navigation.navigate('PlanningAction', {
@@ -293,12 +302,12 @@ export const PlanningScreen: React.FC = () => {
                           style={[
                             styles.miniActionBtn,
                             {
-                              backgroundColor: colors.warningSoft,
-                              borderColor: colors.warning,
+                              backgroundColor: colors.surfaceSubtle,
+                              borderColor: colors.border,
                             },
                           ]}
                         >
-                          <Plus size={13} color={colors.warningText} strokeWidth={2.5} />
+                          <Plus size={13} color={colors.text} strokeWidth={2.5} />
                         </TouchableOpacity>
                         {!isPaid ? (
                           <NeoButton
@@ -332,7 +341,7 @@ export const PlanningScreen: React.FC = () => {
           <>
             {goals.length === 0 ? (
               <NeoCard style={{ padding: 28, alignItems: 'center' }}>
-                <Text style={{ fontSize: 13, fontWeight: '600', color: colors.textMuted }}>
+                <Text style={{ fontFamily: appFonts.semibold, fontSize: 13, fontWeight: '600', color: colors.textMuted }}>
                   Belum ada target tabungan yang dibuat.
                 </Text>
               </NeoCard>
@@ -400,15 +409,15 @@ export const PlanningScreen: React.FC = () => {
                     </View>
 
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 }}>
-                      <Text style={{ fontSize: 11, fontWeight: '500', color: colors.textSecondary }}>
+                      <Text style={{ fontFamily: appFonts.medium, fontSize: 11, fontWeight: '500', color: colors.textSecondary }}>
                         Terkumpul:{' '}
-                        <Text style={{ color: colors.text, fontWeight: '700' }}>
+                        <Text style={{ fontFamily: appFonts.bold, color: colors.text, fontWeight: '700' }}>
                           {formatRupiah(curr, isBalanceHidden)}
                         </Text>
                       </Text>
-                      <Text style={{ fontSize: 11, fontWeight: '500', color: colors.textSecondary }}>
+                      <Text style={{ fontFamily: appFonts.medium, fontSize: 11, fontWeight: '500', color: colors.textSecondary }}>
                         Target:{' '}
-                        <Text style={{ color: colors.text, fontWeight: '700' }}>
+                        <Text style={{ fontFamily: appFonts.bold, color: colors.text, fontWeight: '700' }}>
                           {formatRupiah(target, isBalanceHidden)}
                         </Text>
                       </Text>
@@ -658,7 +667,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   miniActionBtn: {
-    padding: 8,
+    width: 34,
+    height: 34,
+    alignItems: 'center',
+    justifyContent: 'center',
     borderRadius: 10,
     borderWidth: 1,
   },

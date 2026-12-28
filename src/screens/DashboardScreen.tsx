@@ -75,6 +75,29 @@ export const DashboardScreen: React.FC<{ navigation: any }> = ({ navigation }) =
   const [wsMounted, setWsMounted] = useState(false);
   const wsAnim = useRef(new Animated.Value(0)).current;
 
+  const [monthModalOpen, setMonthModalOpen] = useState(false);
+  const [selectedMonthKey, setSelectedMonthKey] = useState(getCurrentMonthKey());
+
+  const monthNamesShort = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  const monthNamesFull = [
+    'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+    'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
+  ];
+
+  const monthOptions = Array.from({ length: 12 }, (_, idx) => {
+    const d = new Date();
+    d.setDate(1);
+    d.setMonth(d.getMonth() - idx);
+    const y = d.getFullYear();
+    const m = d.getMonth();
+    const key = `${y}-${String(m + 1).padStart(2, '0')}`;
+    return {
+      key,
+      label: `${monthNamesFull[m]} ${y}`,
+      short: `${monthNamesShort[m]} ${String(y).slice(2)}`,
+    };
+  });
+
   useEffect(() => {
     if (wsModalOpen) {
       setWsMounted(true);
@@ -96,9 +119,11 @@ export const DashboardScreen: React.FC<{ navigation: any }> = ({ navigation }) =
     }
   }, [wsModalOpen, wsAnim]);
 
-  const currentMonthKey = getCurrentMonthKey();
-  const currentMonthLabel = getCurrentMonthLabel();
-  const shortMonthLabel = `${currentMonthLabel.slice(0, 3)} ${currentMonthKey.slice(2, 4)}`;
+  const currentMonthKey = selectedMonthKey;
+  const selectedMonthOpt = monthOptions.find((m) => m.key === selectedMonthKey);
+  const currentMonthLabel = selectedMonthOpt?.label || getCurrentMonthLabel();
+  const shortMonthLabel =
+    selectedMonthOpt?.short || `${currentMonthLabel.slice(0, 3)} ${currentMonthKey.slice(2, 4)}`;
 
   const monthlyTransactions = filteredTransactions.filter(
     (t) => !t.is_deleted && t.date?.slice(0, 7) === currentMonthKey
@@ -549,11 +574,16 @@ export const DashboardScreen: React.FC<{ navigation: any }> = ({ navigation }) =
           </View>
 
           <View style={styles.topActions}>
-            <View
+            <TouchableOpacity
+              activeOpacity={0.75}
+              onPress={() => {
+                setWsModalOpen(false);
+                setMonthModalOpen((p) => !p);
+              }}
               style={[
                 styles.monthChipWrap,
                 {
-                  borderColor: colors.navBorder,
+                  borderColor: monthModalOpen ? colors.primary : colors.navBorder,
                   ...theme.cardShadow,
                 },
               ]}
@@ -564,34 +594,84 @@ export const DashboardScreen: React.FC<{ navigation: any }> = ({ navigation }) =
                 overlayColor={colors.navBg}
                 style={styles.monthChip}
               >
-                <Calendar size={12} color={colors.textSecondary} strokeWidth={2.2} />
-                <Text style={[styles.monthChipText, { color: colors.text }]}>
+                <Calendar size={12} color={monthModalOpen ? colors.primary : colors.textSecondary} strokeWidth={2.2} />
+                <Text style={[styles.monthChipText, { color: monthModalOpen ? colors.primary : colors.text }]}>
                   {shortMonthLabel}
                 </Text>
-              </GlassBlurView>
-            </View>
-            <TouchableOpacity
-              onPress={openQuickTx}
-              style={[
-                styles.iconCircleWrap,
-                {
-                  borderColor: colors.navBorder,
-                  ...theme.cardShadow,
-                },
-              ]}
-            >
-              <GlassBlurView
-                blurTarget={blurTargetRef}
-                borderRadius={18}
-                overlayColor={colors.navBg}
-                style={styles.iconCircleBtn}
-              >
-                <Plus size={17} color={colors.text} strokeWidth={2.4} />
+                {monthModalOpen ? (
+                  <ChevronUp size={12} color={colors.primary} strokeWidth={2.5} />
+                ) : (
+                  <ChevronDown size={12} color={colors.textSecondary} strokeWidth={2.5} />
+                )}
               </GlassBlurView>
             </TouchableOpacity>
           </View>
         </View>
       </View>
+
+      {/* Top-anchored Month Filter Dropdown */}
+      {monthModalOpen ? (
+        <View
+          style={[styles.wsDropdownPortal, { top: topBarHeight + 4 }]}
+          pointerEvents="box-none"
+        >
+          <Pressable
+            style={styles.wsBackdrop}
+            onPress={() => setMonthModalOpen(false)}
+          />
+          <View
+            style={[
+              styles.wsDropdownCard,
+              {
+                right: 16,
+                left: undefined,
+                width: 210,
+                maxHeight: 320,
+                borderColor: colors.navBorder,
+                backgroundColor: colors.navBg,
+                ...theme.cardShadow,
+              },
+            ]}
+          >
+            <ScrollView showsVerticalScrollIndicator={false}>
+              {monthOptions.map((m, idx) => {
+                const active = m.key === selectedMonthKey;
+                return (
+                  <TouchableOpacity
+                    key={m.key}
+                    onPress={() => {
+                      setSelectedMonthKey(m.key);
+                      setMonthModalOpen(false);
+                    }}
+                    style={[
+                      {
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        paddingHorizontal: 14,
+                        paddingVertical: 11,
+                        backgroundColor: active ? colors.primarySoft : 'transparent',
+                      },
+                      idx > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.divider },
+                    ]}
+                  >
+                    <Text
+                      style={{
+                        fontFamily: active ? appFonts.bold : appFonts.medium,
+                        fontSize: 13,
+                        color: active ? colors.primary : colors.text,
+                      }}
+                    >
+                      {m.label}
+                    </Text>
+                    {active ? <Check size={14} color={colors.primary} strokeWidth={2.6} /> : null}
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+          </View>
+        </View>
+      ) : null}
 
       {/* Top-anchored Workspace Dropdown */}
       {wsMounted ? (

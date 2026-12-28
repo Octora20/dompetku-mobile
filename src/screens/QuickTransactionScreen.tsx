@@ -12,9 +12,9 @@ import {
   ActivityIndicator,
   LayoutAnimation,
 } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AlertCircle, ChevronRight, Check, Camera } from 'lucide-react-native';
+import { AlertCircle, ChevronRight, Check, Camera, ArrowUpDown } from 'lucide-react-native';
 import { useAppData } from '../context/AppDataContext';
 import { useTheme } from '../context/ThemeContext';
 import { AccountingEngine } from '../lib/accounting';
@@ -38,6 +38,7 @@ import {
 
 export const QuickTransactionScreen: React.FC = () => {
   const navigation = useNavigation<any>();
+  const route = useRoute<any>();
   const {
     session,
     filteredAccounts,
@@ -51,19 +52,53 @@ export const QuickTransactionScreen: React.FC = () => {
   const { colors } = theme;
   const insets = useSafeAreaInsets();
 
-  const [type, setType] = useState<'expense' | 'income' | 'transfer'>('expense');
+  const initialType: 'expense' | 'income' | 'transfer' =
+    route.params?.initialType === 'transfer' ||
+    route.params?.initialType === 'income' ||
+    route.params?.initialType === 'expense'
+      ? route.params.initialType
+      : 'expense';
+
+  const [type, setType] = useState<'expense' | 'income' | 'transfer'>(initialType);
   const [amount, setAmount] = useState('');
+  const [adminFee, setAdminFee] = useState('');
   const [description, setDescription] = useState('');
   const [categoryId, setCategoryId] = useState('');
-  const [sourceAccountId, setSourceAccountId] = useState('');
-  const [destinationAccountId, setDestinationAccountId] = useState('');
+  const [sourceAccountId, setSourceAccountId] = useState(
+    route.params?.sourceAccountId || ''
+  );
+  const [destinationAccountId, setDestinationAccountId] = useState(
+    route.params?.destinationAccountId || ''
+  );
   const [date, setDate] = useState(getTodayDateStr());
   const [merchantRecipient, setMerchantRecipient] = useState('');
   const [notes, setNotes] = useState('');
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [openPicker, setOpenPicker] = useState<'source' | 'dest' | 'category' | null>(null);
+  const [pickerQuery, setPickerQuery] = useState('');
   const [datePickerOpen, setDatePickerOpen] = useState(false);
+
+  const togglePicker = (target: 'source' | 'dest' | 'category') => {
+    setPickerQuery('');
+    setOpenPicker((prev) => (prev === target ? null : target));
+  };
+
+  useEffect(() => {
+    if (route.params?.initialType) {
+      setType(route.params.initialType);
+    }
+    if (route.params?.sourceAccountId) {
+      setSourceAccountId(route.params.sourceAccountId);
+    }
+    if (route.params?.destinationAccountId) {
+      setDestinationAccountId(route.params.destinationAccountId);
+    }
+  }, [
+    route.params?.initialType,
+    route.params?.sourceAccountId,
+    route.params?.destinationAccountId,
+  ]);
 
   useEffect(() => {
     if (filteredAccounts.length > 0 && !sourceAccountId) {
@@ -168,25 +203,69 @@ export const QuickTransactionScreen: React.FC = () => {
     return selectedWorkspace;
   }
 
+  function handleSwapAccounts() {
+    if (!sourceAccountId && !destinationAccountId) return;
+    LayoutAnimation.configureNext(
+      LayoutAnimation.create(120, LayoutAnimation.Types.easeOut, LayoutAnimation.Properties.opacity)
+    );
+    const prevSource = sourceAccountId;
+    setSourceAccountId(destinationAccountId);
+    setDestinationAccountId(prevSource);
+    setOpenPicker(null);
+  }
+
   async function handleSubmit() {
     if (!session?.user?.id) return;
     setLoading(true);
     setErrorMsg('');
 
     const parsedAmount = parseRawNumber(amount);
+    const parsedAdminFee = type === 'transfer' ? parseRawNumber(adminFee) : 0;
+    const autoTransferDesc =
+      type === 'transfer'
+        ? `Transfer ${selectedSource?.name || 'Asal'} → ${selectedDest?.name || 'Tujuan'}`
+        : '';
+    const finalDescription = description.trim() || autoTransferDesc;
+    const finalDate = date.trim() || getTodayDateStr();
+    const workspaceId = resolveWorkspaceId();
+
     const res = await AccountingEngine.recordTransaction({
       userId: session.user.id,
-      workspaceId: resolveWorkspaceId(),
+      workspaceId,
       type,
       amount: parsedAmount,
       categoryId: type !== 'transfer' ? categoryId || undefined : undefined,
       sourceAccountId: sourceAccountId || undefined,
       destinationAccountId: type === 'transfer' ? destinationAccountId || undefined : undefined,
-      description: description.trim(),
+      description: finalDescription,
       merchantRecipient: merchantRecipient.trim() || undefined,
-      date: date.trim() || getTodayDateStr(),
+      date: finalDate,
       notes: notes.trim() || undefined,
     });
+
+    if (res.success && type === 'transfer' && parsedAdminFee > 0) {
+      const feeRes = await AccountingEngine.recordTransaction({
+        userId: session.user.id,
+        workspaceId,
+        type: 'expense',
+        amount: parsedAdminFee,
+        sourceAccountId: sourceAccountId || undefined,
+        description: `Biaya admin ${finalDescription}`,
+        merchantRecipient: merchantRecipient.trim() || undefined,
+        date: finalDate,
+        notes: 'Biaya admin transfer otomatis',
+      });
+      if (!feeRes.success) {
+        setLoading(false);
+        Alert.alert(
+          'Transfer Tersimpan',
+          `Transfer berhasil, tetapi biaya admin gagal dicatat: ${feeRes.message}`
+        );
+        navigation.goBack();
+        refresh();
+        return;
+      }
+    }
 
     setLoading(false);
     if (res.success) {
@@ -238,7 +317,11 @@ export const QuickTransactionScreen: React.FC = () => {
           </View>
 
           <TextInput
-            placeholder="Deskripsi transaksi..."
+            placeholder={
+              type === 'transfer'
+                ? `Otomatis: Transfer ${selectedSource?.name || 'Asal'} → ${selectedDest?.name || 'Tujuan'}`
+                : 'Deskripsi transaksi...'
+            }
             placeholderTextColor={colors.textMuted}
             value={description}
             onChangeText={setDescription}
@@ -273,6 +356,32 @@ export const QuickTransactionScreen: React.FC = () => {
               ]}
             />
           </View>
+
+          {type === 'transfer' && selectedSource && Number(selectedSource.current_balance || 0) > 0 ? (
+            <TouchableOpacity
+              activeOpacity={0.75}
+              onPress={() => {
+                const maxBalance = Math.max(0, Math.round(Number(selectedSource.current_balance || 0)));
+                const fee = parseRawNumber(adminFee);
+                const transferAmount = Math.max(0, maxBalance - fee);
+                LayoutAnimation.configureNext(
+                  LayoutAnimation.create(120, LayoutAnimation.Types.easeOut, LayoutAnimation.Properties.opacity)
+                );
+                setAmount(formatNumberWithDots(String(transferAmount)));
+              }}
+              style={[
+                styles.useAllBtn,
+                {
+                  backgroundColor: colors.primarySoft,
+                  borderColor: colors.primary,
+                },
+              ]}
+            >
+              <Text style={[styles.useAllBtnText, { color: colors.primary }]}>
+                Semua ({formatRupiah(Number(selectedSource.current_balance || 0), isBalanceHidden)})
+              </Text>
+            </TouchableOpacity>
+          ) : null}
 
           <View
             style={[
@@ -337,11 +446,87 @@ export const QuickTransactionScreen: React.FC = () => {
 
         {/* iOS Grouped List Card */}
         <NeoCard bg={colors.navBg} style={{ borderColor: colors.navBorder, padding: 0, overflow: 'hidden' }}>
-          {/* Kategori atau Rekening Tujuan */}
+          {/* Rekening Asal/Tujuan untuk Transfer, atau Kategori + Dompet */}
           {type === 'transfer' ? (
             <>
               <TouchableOpacity
-                onPress={() => setOpenPicker(openPicker === 'dest' ? null : 'dest')}
+                onPress={() => togglePicker('source')}
+                style={[styles.groupRow, { borderBottomColor: colors.divider }]}
+              >
+                <Text style={[styles.rowLabel, { color: colors.textSecondary }]}>Dari Rekening</Text>
+                <View style={styles.pickerRight}>
+                  <Text
+                    numberOfLines={1}
+                    style={[
+                      styles.pickerVal,
+                      { color: selectedSource ? colors.text : colors.placeholder },
+                    ]}
+                  >
+                    {selectedSource
+                      ? `${selectedSource.name} (${formatRupiah(Number(selectedSource.current_balance || 0), isBalanceHidden)})`
+                      : 'Pilih rekening...'}
+                  </Text>
+                  <ChevronRight size={15} color={colors.textMuted} strokeWidth={2.2} />
+                </View>
+              </TouchableOpacity>
+              {openPicker === 'source' ? (
+                <View style={[styles.inlineList, { backgroundColor: colors.surfaceSubtle, borderBottomColor: colors.divider }]}>
+                  <TextInput
+                    placeholder="Cari rekening..."
+                    placeholderTextColor={colors.placeholder}
+                    value={pickerQuery}
+                    onChangeText={setPickerQuery}
+                    style={[styles.pickerSearch, { color: colors.text, borderBottomColor: colors.divider }]}
+                  />
+                  {filteredAccounts
+                    .filter((a) => a.name.toLowerCase().includes(pickerQuery.trim().toLowerCase()))
+                    .map((a) => {
+                      const active = a.id === sourceAccountId;
+                      return (
+                        <TouchableOpacity
+                          key={a.id}
+                          onPress={() => {
+                            setSourceAccountId(a.id);
+                            setOpenPicker(null);
+                            setPickerQuery('');
+                          }}
+                          style={[styles.inlineOption, active && { backgroundColor: colors.primarySoft }]}
+                        >
+                          <Text style={[styles.inlineOptionText, { color: colors.text }]}>
+                            {a.name} ({formatRupiah(Number(a.current_balance || 0), isBalanceHidden)})
+                          </Text>
+                          {active ? <Check size={14} color={colors.primary} strokeWidth={2.6} /> : null}
+                        </TouchableOpacity>
+                      );
+                    })}
+                </View>
+              ) : null}
+
+              {/* Swap button untuk mode Transfer */}
+              <View
+                style={[
+                  styles.swapRow,
+                  { borderBottomColor: colors.divider, backgroundColor: colors.surfaceSubtle },
+                ]}
+              >
+                <Text style={[styles.swapHint, { color: colors.textMuted }]}>
+                  Tukar rekening asal & tujuan
+                </Text>
+                <TouchableOpacity
+                  onPress={handleSwapAccounts}
+                  activeOpacity={0.75}
+                  style={[
+                    styles.swapBtn,
+                    { backgroundColor: colors.primarySoft, borderColor: colors.primary },
+                  ]}
+                >
+                  <ArrowUpDown size={13} color={colors.primary} strokeWidth={2.4} />
+                  <Text style={[styles.swapBtnText, { color: colors.primary }]}>Swap</Text>
+                </TouchableOpacity>
+              </View>
+
+              <TouchableOpacity
+                onPress={() => togglePicker('dest')}
                 style={[styles.groupRow, { borderBottomColor: colors.divider }]}
               >
                 <Text style={[styles.rowLabel, { color: colors.textSecondary }]}>Ke Rekening</Text>
@@ -362,8 +547,16 @@ export const QuickTransactionScreen: React.FC = () => {
               </TouchableOpacity>
               {openPicker === 'dest' ? (
                 <View style={[styles.inlineList, { backgroundColor: colors.surfaceSubtle, borderBottomColor: colors.divider }]}>
+                  <TextInput
+                    placeholder="Cari rekening tujuan..."
+                    placeholderTextColor={colors.placeholder}
+                    value={pickerQuery}
+                    onChangeText={setPickerQuery}
+                    style={[styles.pickerSearch, { color: colors.text, borderBottomColor: colors.divider }]}
+                  />
                   {filteredAccounts
                     .filter((a) => a.id !== sourceAccountId)
+                    .filter((a) => a.name.toLowerCase().includes(pickerQuery.trim().toLowerCase()))
                     .map((a) => {
                       const active = a.id === destinationAccountId;
                       return (
@@ -372,6 +565,7 @@ export const QuickTransactionScreen: React.FC = () => {
                           onPress={() => {
                             setDestinationAccountId(a.id);
                             setOpenPicker(null);
+                            setPickerQuery('');
                           }}
                           style={[styles.inlineOption, active && { backgroundColor: colors.primarySoft }]}
                         >
@@ -388,7 +582,7 @@ export const QuickTransactionScreen: React.FC = () => {
           ) : (
             <>
               <TouchableOpacity
-                onPress={() => setOpenPicker(openPicker === 'category' ? null : 'category')}
+                onPress={() => togglePicker('category')}
                 style={[styles.groupRow, { borderBottomColor: colors.divider }]}
               >
                 <Text style={[styles.rowLabel, { color: colors.textSecondary }]}>Kategori</Text>
@@ -412,21 +606,75 @@ export const QuickTransactionScreen: React.FC = () => {
               </TouchableOpacity>
               {openPicker === 'category' ? (
                 <View style={[styles.inlineList, { backgroundColor: colors.surfaceSubtle, borderBottomColor: colors.divider }]}>
-                  {filteredCategories.map((c) => {
-                    const active = c.id === categoryId;
+                  <TextInput
+                    placeholder="Cari kategori..."
+                    placeholderTextColor={colors.placeholder}
+                    value={pickerQuery}
+                    onChangeText={setPickerQuery}
+                    style={[styles.pickerSearch, { color: colors.text, borderBottomColor: colors.divider }]}
+                  />
+                  {filteredCategories
+                    .filter((c) => c.name.toLowerCase().includes(pickerQuery.trim().toLowerCase()))
+                    .map((c) => {
+                      const active = c.id === categoryId;
+                      return (
+                        <TouchableOpacity
+                          key={c.id}
+                          onPress={() => {
+                            setCategoryId(c.id);
+                            setOpenPicker(null);
+                            setPickerQuery('');
+                          }}
+                          style={[styles.inlineOption, active && { backgroundColor: colors.primarySoft }]}
+                        >
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                            {getCategoryIconComponent(c.icon, 14, colors.text)}
+                            <Text style={[styles.inlineOptionText, { color: colors.text }]}>{c.name}</Text>
+                          </View>
+                          {active ? <Check size={14} color={colors.primary} strokeWidth={2.6} /> : null}
+                        </TouchableOpacity>
+                      );
+                    })}
+                </View>
+              ) : null}
+
+              {/* Rekening */}
+              <TouchableOpacity
+                onPress={() => setOpenPicker(openPicker === 'source' ? null : 'source')}
+                style={[styles.groupRow, { borderBottomColor: colors.divider }]}
+              >
+                <Text style={[styles.rowLabel, { color: colors.textSecondary }]}>Dompet</Text>
+                <View style={styles.pickerRight}>
+                  <Text
+                    numberOfLines={1}
+                    style={[
+                      styles.pickerVal,
+                      { color: selectedSource ? colors.text : colors.placeholder },
+                    ]}
+                  >
+                    {selectedSource
+                      ? `${selectedSource.name} (${formatRupiah(Number(selectedSource.current_balance || 0), isBalanceHidden)})`
+                      : 'Pilih rekening...'}
+                  </Text>
+                  <ChevronRight size={15} color={colors.textMuted} strokeWidth={2.2} />
+                </View>
+              </TouchableOpacity>
+              {openPicker === 'source' ? (
+                <View style={[styles.inlineList, { backgroundColor: colors.surfaceSubtle, borderBottomColor: colors.divider }]}>
+                  {filteredAccounts.map((a) => {
+                    const active = a.id === sourceAccountId;
                     return (
                       <TouchableOpacity
-                        key={c.id}
+                        key={a.id}
                         onPress={() => {
-                          setCategoryId(c.id);
+                          setSourceAccountId(a.id);
                           setOpenPicker(null);
                         }}
                         style={[styles.inlineOption, active && { backgroundColor: colors.primarySoft }]}
                       >
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                          {getCategoryIconComponent(c.icon, 14, colors.text)}
-                          <Text style={[styles.inlineOptionText, { color: colors.text }]}>{c.name}</Text>
-                        </View>
+                        <Text style={[styles.inlineOptionText, { color: colors.text }]}>
+                          {a.name} ({formatRupiah(Number(a.current_balance || 0), isBalanceHidden)})
+                        </Text>
                         {active ? <Check size={14} color={colors.primary} strokeWidth={2.6} /> : null}
                       </TouchableOpacity>
                     );
@@ -436,49 +684,18 @@ export const QuickTransactionScreen: React.FC = () => {
             </>
           )}
 
-          {/* Rekening */}
-          <TouchableOpacity
-            onPress={() => setOpenPicker(openPicker === 'source' ? null : 'source')}
-            style={[styles.groupRow, { borderBottomColor: colors.divider }]}
-          >
-            <Text style={[styles.rowLabel, { color: colors.textSecondary }]}>
-              {type === 'transfer' ? 'Dari Rekening' : 'Dompet'}
-            </Text>
-            <View style={styles.pickerRight}>
-              <Text
-                numberOfLines={1}
-                style={[
-                  styles.pickerVal,
-                  { color: selectedSource ? colors.text : colors.placeholder },
-                ]}
-              >
-                {selectedSource
-                  ? `${selectedSource.name} (${formatRupiah(Number(selectedSource.current_balance || 0), isBalanceHidden)})`
-                  : 'Pilih rekening...'}
-              </Text>
-              <ChevronRight size={15} color={colors.textMuted} strokeWidth={2.2} />
-            </View>
-          </TouchableOpacity>
-          {openPicker === 'source' ? (
-            <View style={[styles.inlineList, { backgroundColor: colors.surfaceSubtle, borderBottomColor: colors.divider }]}>
-              {filteredAccounts.map((a) => {
-                const active = a.id === sourceAccountId;
-                return (
-                  <TouchableOpacity
-                    key={a.id}
-                    onPress={() => {
-                      setSourceAccountId(a.id);
-                      setOpenPicker(null);
-                    }}
-                    style={[styles.inlineOption, active && { backgroundColor: colors.primarySoft }]}
-                  >
-                    <Text style={[styles.inlineOptionText, { color: colors.text }]}>
-                      {a.name} ({formatRupiah(Number(a.current_balance || 0), isBalanceHidden)})
-                    </Text>
-                    {active ? <Check size={14} color={colors.primary} strokeWidth={2.6} /> : null}
-                  </TouchableOpacity>
-                );
-              })}
+          {/* Biaya Admin (khusus Transfer) */}
+          {type === 'transfer' ? (
+            <View style={[styles.groupRow, { borderBottomColor: colors.divider }]}>
+              <Text style={[styles.rowLabel, { color: colors.textSecondary }]}>Biaya Admin</Text>
+              <TextInput
+                keyboardType="numeric"
+                placeholder="0 (opsional)"
+                placeholderTextColor={colors.placeholder}
+                value={adminFee}
+                onChangeText={(val) => setAdminFee(formatNumberWithDots(val))}
+                style={[styles.rowInput, { color: colors.text }]}
+              />
             </View>
           ) : null}
 
@@ -716,6 +933,13 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     paddingVertical: 4,
   },
+  pickerSearch: {
+    fontFamily: appFonts.medium,
+    fontSize: 13,
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
   inlineOption: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -757,5 +981,44 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '400',
     marginTop: 2,
+  },
+  swapRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+  },
+  swapHint: {
+    fontFamily: appFonts.medium,
+    fontSize: 11,
+    fontWeight: '500',
+  },
+  swapBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+  },
+  swapBtnText: {
+    fontFamily: appFonts.bold,
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  useAllBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    marginTop: 2,
+  },
+  useAllBtnText: {
+    fontFamily: appFonts.bold,
+    fontSize: 11,
+    fontWeight: '700',
   },
 });

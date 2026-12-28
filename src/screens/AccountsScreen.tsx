@@ -62,8 +62,8 @@ export const AccountsScreen: React.FC = () => {
     navigation.navigate('AccountForm');
   }
 
-  function openEditAccount(acc: Account) {
-    navigation.navigate('AccountForm', { account: acc });
+  function openAccountDetail(acc: Account) {
+    navigation.navigate('AccountDetail', { account: acc });
   }
 
   function handleArchiveAccount(acc: Account) {
@@ -193,7 +193,7 @@ export const AccountsScreen: React.FC = () => {
             <TouchableOpacity
               key={acc.id}
               activeOpacity={0.92}
-              onPress={() => openEditAccount(acc)}
+              onPress={() => openAccountDetail(acc)}
               style={[styles.bankCard, { backgroundColor: cardBase }]}
             >
               {/* Decorative fintech glow circles / BCA Blue Debit diagonal wave */}

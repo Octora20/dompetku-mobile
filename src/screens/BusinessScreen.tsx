@@ -135,24 +135,47 @@ export const BusinessScreen: React.FC = () => {
               key={tx.id}
               style={[
                 styles.txRow,
-                idx > 0 && { borderTopWidth: 1, borderTopColor: colors.divider },
+                idx > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.divider },
               ]}
             >
-              <View style={{ flex: 1, paddingRight: 8 }}>
-                <Text style={{ fontFamily: appFonts.semibold, fontSize: 13, fontWeight: '600', color: colors.text }}>
+              <View style={{ flex: 1, paddingRight: 10 }}>
+                <Text
+                  style={{
+                    fontFamily: appFonts.semibold,
+                    fontSize: 13.5,
+                    fontWeight: '600',
+                    color: colors.text,
+                    textTransform: 'uppercase',
+                    letterSpacing: 0.2,
+                  }}
+                  numberOfLines={1}
+                >
                   {tx.description}
                 </Text>
-                <Text style={{ fontFamily: appFonts.regular, fontSize: 11, fontWeight: '400', color: colors.textMuted, marginTop: 2 }}>
+                <Text
+                  style={{
+                    fontFamily: appFonts.medium,
+                    fontSize: 11,
+                    fontWeight: '500',
+                    color: colors.textMuted,
+                    marginTop: 2,
+                    textTransform: 'uppercase',
+                    letterSpacing: 0.3,
+                  }}
+                  numberOfLines={1}
+                >
                   {formatDate(tx.date)} • {tx.source_account?.name || '-'}
                 </Text>
               </View>
               <Text
                 style={{
                   fontFamily: appFonts.bold,
-                  fontSize: 13,
+                  fontSize: 13.5,
                   fontWeight: '700',
+                  letterSpacing: -0.2,
                   color: tx.type === 'income' ? colors.incomeText : colors.expenseText,
                 }}
+                numberOfLines={1}
               >
                 {tx.type === 'income' ? '+' : '-'}
                 {formatRupiah(tx.amount, isBalanceHidden)}

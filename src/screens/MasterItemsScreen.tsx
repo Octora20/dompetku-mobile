@@ -6,12 +6,13 @@ import {
   RefreshControl,
   TouchableOpacity,
   TextInput,
+  Linking,
   StyleSheet,
 } from 'react-native';
 import { AppAlert } from '../context/DialogContext';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Plus, Search, Trash2 } from 'lucide-react-native';
+import { Plus, Search, Trash2, ExternalLink } from 'lucide-react-native';
 import { useAppData } from '../context/AppDataContext';
 import { useTheme } from '../context/ThemeContext';
 import { supabase } from '../lib/supabase';
@@ -78,6 +79,29 @@ export const MasterItemsScreen: React.FC = () => {
   });
 
   const totalCost = items.reduce((s, it) => s + Number(it.price || 0), 0);
+
+  function extractUrl(text?: string | null): string | null {
+    if (!text) return null;
+    const match = text.match(
+      /(https?:\/\/[^\s]+|(?:www\.|s\.shopee\.co\.id|shp\.ee|shopee\.co\.id|tokopedia\.link|tokopedia\.com|vt\.tiktok\.com|bit\.ly)[^\s]*)/i
+    );
+    if (!match) return null;
+    const raw = match[0];
+    return /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+  }
+
+  async function handleOpenLink(url: string) {
+    try {
+      const supported = await Linking.canOpenURL(url);
+      if (supported) {
+        await Linking.openURL(url);
+      } else {
+        AppAlert.alert('Gagal', 'Link tidak dapat dibuka.');
+      }
+    } catch {
+      AppAlert.alert('Gagal', 'Terjadi kesalahan saat membuka link.');
+    }
+  }
 
   function handleDelete(it: MasterItem) {
     if (!session?.user?.id) return;
@@ -232,10 +256,49 @@ export const MasterItemsScreen: React.FC = () => {
                     />
                   </View>
                   {it.notes ? (
-                    <Text style={{ fontFamily: appFonts.regular, fontSize: 11, fontWeight: '400', color: colors.textMuted, marginTop: 6 }}>
+                    <Text
+                      numberOfLines={1}
+                      ellipsizeMode="tail"
+                      style={{ fontFamily: appFonts.regular, fontSize: 11, fontWeight: '400', color: colors.textMuted, marginTop: 6 }}
+                    >
                       {it.notes}
                     </Text>
                   ) : null}
+                  {(() => {
+                    const url = extractUrl(it.notes);
+                    if (!url) return null;
+                    return (
+                      <TouchableOpacity
+                        activeOpacity={0.75}
+                        onPress={() => handleOpenLink(url)}
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          alignSelf: 'flex-start',
+                          gap: 5,
+                          marginTop: 8,
+                          paddingHorizontal: 10,
+                          paddingVertical: 5,
+                          borderRadius: radius.pill,
+                          backgroundColor: colors.primarySoft,
+                          borderWidth: 1,
+                          borderColor: colors.primary,
+                        }}
+                      >
+                        <ExternalLink size={12} color={colors.primary} strokeWidth={2.3} />
+                        <Text
+                          style={{
+                            fontFamily: appFonts.bold,
+                            fontSize: 11,
+                            fontWeight: '700',
+                            color: colors.primary,
+                          }}
+                        >
+                          Buka Link
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })()}
                 </View>
                 <View style={{ alignItems: 'flex-end', gap: 8 }}>
                   <Text style={{ fontFamily: appFonts.extrabold, fontSize: 14, fontWeight: '800', color: colors.text }}>

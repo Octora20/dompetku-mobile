@@ -33,6 +33,7 @@ import { SettingsScreen } from '../screens/SettingsScreen';
 import { MoreScreen } from '../screens/MoreScreen';
 import { QuickTransactionScreen } from '../screens/QuickTransactionScreen';
 import { EditTransactionScreen } from '../screens/EditTransactionScreen';
+import { AccountDetailScreen } from '../screens/AccountDetailScreen';
 import { AccountFormScreen } from '../screens/AccountFormScreen';
 import { ReconcileAccountScreen } from '../screens/ReconcileAccountScreen';
 import { PlanningActionScreen } from '../screens/PlanningActionScreen';
@@ -419,6 +420,11 @@ export const AppNavigator: React.FC = () => {
         <RootStack.Screen
           name="EditTransaction"
           component={EditTransactionScreen}
+          options={{ headerShown: false }}
+        />
+        <RootStack.Screen
+          name="AccountDetail"
+          component={AccountDetailScreen}
           options={{ headerShown: false }}
         />
         <RootStack.Screen
